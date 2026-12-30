@@ -26,27 +26,27 @@
 
       <div class="top-actions">
         <div class="menu-wrap">
-          <button type="button" class="btn" id="sessionMenuBtn" aria-expanded="false">
-            <span id="sessionLabel">North Perimeter · Demo</span> <i data-lucide="chevron-down"></i>
+          <button type="button" class="btn" id="sessionMenuBtn" aria-expanded="false" title="Switch which patrol session you are viewing">
+            <i data-lucide="folder-open"></i> <span id="sessionLabel">North Perimeter · Demo</span> <i data-lucide="chevron-down"></i>
           </button>
           <div class="menu-pop" id="sessionMenu" hidden></div>
         </div>
         <div class="menu-wrap">
-          <button type="button" class="btn" id="demoMenuBtn" aria-expanded="false">
-            Simulate <i data-lucide="chevron-down"></i>
+          <button type="button" class="btn" id="demoMenuBtn" aria-expanded="false" title="Trigger a test event or run live YOLO11n on the sample video">
+            <i data-lucide="flask-conical"></i> Test event <i data-lucide="chevron-down"></i>
           </button>
           <div class="menu-pop" id="demoMenu" hidden>
             <button type="button" class="menu-item" data-scenario="video_patrol">
-              <b>Live YOLO video</b><span>Run YOLO11n on Mixed Patrol clip</span>
+              <b>Run YOLO11n video</b><span>Creates &amp; opens Mixed Patrol video session</span>
             </button>
             <button type="button" class="menu-item" data-scenario="patrol">
-              <b>Patrol frame</b><span>Add daytime gate sighting</span>
+              <b>Add gate sighting</b><span>Appends a daytime car frame to Demo</span>
             </button>
             <button type="button" class="menu-item" data-scenario="midnight_person">
-              <b>After-hours alert</b><span>Trigger midnight high-severity event</span>
+              <b>Trigger after-hours alert</b><span>Adds a midnight high-severity event</span>
             </button>
             <button type="button" class="menu-item" data-scenario="telemetry_fault">
-              <b>Telemetry fault</b><span>Simulate altitude &amp; speed spike</span>
+              <b>Trigger telemetry fault</b><span>Simulates altitude &amp; speed spike</span>
             </button>
           </div>
         </div>
