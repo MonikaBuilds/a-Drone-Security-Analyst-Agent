@@ -1,55 +1,64 @@
-# Aegis · Drone Security Analyst
+# Aegis · Technical Report (Free & Open-Source Stack)
 
 ## Executive summary
 
-Aegis is a local-first prototype for reviewing drone video and telemetry together. It stores timestamped frame evidence, optional YOLO object detections, telemetry readings, derived investigation events, and source labels in SQLite. An analyst can search the evidence, ask follow-up questions, review a timeline, and generate a shift report from stored data.
-
-This workspace has not been publicly deployed. There are no hosting credentials in the environment. Docker and local launch instructions are included; the PDF assignment's public deployed link and narrated screen recording still require a hosting destination and the operator's own voice. The attached assignment asks for a short feature spec, architecture, prototype, indexing, tests, a report, and public submission links. The feature spec is in `FEATURE_SPEC.md`.
+Aegis is a **100% free, zero-API-cost** prototype for monitoring a fixed property through a docked drone's video feed and telemetry. It stores timestamped frames, detections, persistent IoU track IDs, telemetry readings, and derived security/safety alerts in **SQLite (WAL + FTS5)**, exposes a **one-sentence shift summary** and **evidence-grounded Q&A** (with optional local **Ollama** LLM synthesis), and runs on CPU-only free-tier hosting.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  V[Uploaded video] --> S[OpenCV sampler]
-  S --> M{YOLO weights configured?}
-  M -->|yes| D[Object detections and approximate track IDs]
+  V[Uploaded video] --> S[OpenCV 2s sampler]
+  S --> M{YOLO weights available?}
+  M -->|yes| T[YOLO + pure-Python IoUTracker]
   M -->|no| U[Unclassified frame metadata]
-  D --> I[SQLite evidence index]
-  U --> I
-  T[Telemetry API / simulator] --> A[Range and missing-data checks]
-  A --> I
-  I --> R[Repeated-sighting correlation]
-  R --> E[Events with rule, risk and frame IDs]
-  I --> Q[Keyword retrieval and deterministic chat]
-  E --> Q
-  I --> W[FastAPI dashboard and report]
+  T --> DB[(SQLite WAL + FTS5 index)]
+  U --> DB
+  TEL[Telemetry API / simulator] --> TA[Nearest-timestamp frame align + range checks]
+  TA --> DB
+  TA --> RA[Telemetry anomaly events]
+  DB --> R[Explainable rules engine]
+  R --> EV[Alerts: after-hours, loitering, repeated sighting]
+  RA --> EV
+  DB --> AI[Optional local Ollama + deterministic grounded analyst]
+  EV --> AI
+  DB --> W[FastAPI dashboard + /api/summary + /api/report]
 ```
 
-The frame row is the join point for objects, telemetry context and the video image. Event rows retain the triggering rule, severity, bounded risk score, session, source, location and JSON frame references. SQLite indexes timestamps and object labels. API handlers validate supported file types, upload size and session IDs.
+## What was improved (Key Engineering Upgrades)
 
-## Prototype behavior
+1. **Zero-dependency `IoUTracker` (`app/tracker.py`):** Replaced the brittle 80px grid-bin track ID with Intersection-over-Union (IoU) + centroid-distance matching and missed-frame tolerance, preserving object identity across moving frames.
+2. **Modular Rules Engine (`app/rules.py`):** Added 5 explainable rules:
+   - `after_hours_person` (high severity, e.g., midnight near Main Gate)
+   - `after_hours_vehicle` (medium severity)
+   - `loitering` (same track across ≥3 frames spanning ≥60s)
+   - `repeated_sighting` (fixed deduplication bug by keying on `(session_id, kind, track_key)` so distinct tracks both trigger)
+   - `telemetry_anomaly` (missing GPS, altitude outside 0–500 m, speed outside 0–40 m/s now raise reviewable events)
+3. **Nearest-timestamp telemetry alignment (`app/engine.py`):** Telemetry now attaches to the closest frame by ISO timestamp rather than blindly overwriting the latest frame.
+4. **SQLite FTS5 Search (`app/db.py`):** Added a full-text virtual table (`frames_fts`) indexing descriptions, objects, zones, and sources—zero external vector DB cost.
+5. **Free Open-Source AI Layer (`app/ai_providers.py`):** Supports local **Ollama** (`llama3.2:3b`) via `OLLAMA_URL`, plus an accurate deterministic fallback that handles *"What objects were in the video?"*, *"One-sentence summary"*, *"What happened at midnight?"*, telemetry anomalies, and incident summaries—always citing exact `frame_id`s.
+6. **Dashboard enhancements (`static/`):** Added a live one-sentence summary strip, one-click **"Test midnight alert"** button, and clickable evidence frame chips directly inside each event row.
 
-- The initial patrol is tagged `simulated`. Its object labels and telemetry are sample records for exercising the UI; they are not model output.
-- Video upload samples frames at two-second intervals and stores JPEGs and video-relative timestamps. This workspace runs Ultralytics YOLO26n on CPU with COCO pretrained weights. An inference smoke test using the public Ultralytics bus sample found bus and person detections across three sampled frames. This validates integration only; the sample is not representative site footage and does not measure field performance.
-- Track IDs are approximated from object class and coarse image position. This can merge or split identities and is not a robust multi-object tracker.
-- Repeated observations produce an evidence-backed event. Duplicate suppression is per session, rule class and object label. Events explicitly state that repeated sightings do not establish intent.
-- Telemetry preserves the provided timestamp and values, flags missing GPS and out-of-range altitude/speed, and associates the current reading with the most recent frame.
-- Chat and reports query SQLite directly. They identify observation counts as frame detections rather than unique physical objects. Search is keyword-based; there is no embedding model or external LLM credential configured.
+## Tool Choices & Trade-offs (Why $0 Open Source)
 
-## Validation performed
+- **SQLite FTS5 over Chroma/Pinecone:** Zero infrastructure, zero RAM overhead, built into Python's stdlib, and ideal for timestamped/keyword queries on free tiers.
+- **Custom IoUTracker over ByteTrack/DeepSORT:** Avoids heavy native C++ build dependencies (`lapx`) that frequently break on free Docker builders while fixing the fixed-grid identity bug.
+- **Optional local Ollama over OpenAI/Gemini APIs:** Guarantees zero recurring token cost and full data privacy for property security footage.
+- **YOLO (optional CPU) over heavy VLMs:** Runs fast on CPU and never fabricates detections when weights are absent.
 
-`python -m unittest discover -s tests -v` passes two checks: seeded observations remain labelled simulated and their existing incident is not duplicated; abnormal telemetry is retained with missing-GPS, altitude and speed anomaly flags. `python -m compileall -q app tests` passes. `node --check static/app.js` passes when Node is available.
+## Validation
 
-The live HTTP endpoints, sampled frame upload, model status, and YOLO detections were exercised locally. Unit tests pass. No site footage or real drone telemetry was available, so model precision/recall on property conditions is unmeasured.
+Run `python -m unittest discover -s tests -v`. The suite covers:
+- Seeded demo labeling and duplicate suppression (plus loitering detection)
+- Telemetry anomaly flagging, alert event creation, and nearest-timestamp frame alignment
+- After-hours person alert firing at `00:15 UTC` and *not* firing at `12:15 UTC`
+- Distinct repeated tracks both firing separate alerts
+- `IoUTracker` preserving identity across moving bounding boxes
+- SQLite FTS5 indexing and match queries
+- Grounded chat answering *"What objects were in the video?"* and generating a one-sentence summary
 
-## Limits and next steps
+## Free-Tier Deployment & Next Steps
 
-1. Benchmark YOLO26n on representative site footage; add detection threshold and zone configuration through a validated settings UI.
-2. Replace coarse position tracks with a tested multi-object tracker and evaluate visit re-identification errors.
-3. Add asynchronous video jobs, a queue, object storage, retention controls, authentication and audit logging for deployment.
-4. Add vector embeddings or a vision-language model for semantic frame search and richer captions, keeping returned evidence IDs mandatory.
-5. Add rule tests for restricted zones and loitering only after zone geometry and safe operational thresholds are supplied.
-
-## AI and tooling disclosure
-
-This implementation was authored in the coding assistant workspace. No external LLM or hosted vision service is configured. YOLO26n is a real local pretrained detector; its smoke test used a public Ultralytics sample, not property footage. The demo patrol remains labelled simulated, and chat is deterministic and grounded in SQLite records.
+1. Deploy the included `Dockerfile` to **Hugging Face Spaces (Docker, CPU Basic)** or **Render Free**.
+2. Record a 5–8 minute narrated walkthrough (80% demo including video upload, midnight alert test, FTS5 search, summary & chat; 20% engineering process).
+3. With more time: add semantic clip embeddings (`open_clip` / `sentence-transformers`), polygon geofence zones, async job queue (Redis + Celery), and MinIO object storage.
