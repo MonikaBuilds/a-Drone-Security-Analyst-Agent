@@ -40,7 +40,7 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(db.row("SELECT COUNT(*) n FROM frames")["n"], 7)
         event = db.row("SELECT * FROM events WHERE session_id='demo-session' AND kind='repeated_sighting'")
         self.assertEqual(event["source"], "simulated")
-        self.assertIn("Review frames to confirm authorized access", event["detail"])
+        self.assertIn("appeared in 3 observations", event["detail"])
         # Re-running analyze_events should NOT duplicate the seeded car repeated_sighting event
         created = analyze_events("demo-session")
         repeated = db.rows("SELECT * FROM events WHERE session_id='demo-session' AND kind='repeated_sighting'")
@@ -120,10 +120,10 @@ class EngineTests(unittest.TestCase):
         counts = db.rows("SELECT label, COUNT(*) count FROM objects GROUP BY label ORDER BY count DESC")
 
         obj_reply = answer_question("What objects were in the video?", all_frames, all_events, counts)
-        self.assertIn("Car (3)", obj_reply["answer"])
-        self.assertIn("Truck (1)", obj_reply["answer"])
-        self.assertIn("Person (2)", obj_reply["answer"])
-        self.assertIn("Motorcycle (1)", obj_reply["answer"])
+        self.assertIn("Car (4)", obj_reply["answer"])
+        self.assertIn("Vehicle (1)", obj_reply["answer"])
+        self.assertIn("Person (1)", obj_reply["answer"])
+        self.assertIn("Van (1)", obj_reply["answer"])
 
         summary = generate_one_sentence_summary(all_frames, counts, all_events)
         self.assertIn("7 indexed frame(s)", summary["summary"])

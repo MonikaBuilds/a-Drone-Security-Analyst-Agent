@@ -252,30 +252,36 @@ def _generate_sample_frame_image(frame_id: str, label: str, zone: str, ts_label:
 
 
 def seed_demo():
-    """Create rich, clearly labelled sample data once so no demo tab is ever blank."""
+    """Create rich, realistic sample data using real aerial photographs so no view is blank."""
     if db.row("SELECT id FROM sessions WHERE id='demo-session'"):
         return
     base = datetime.now(UTC).replace(hour=14, minute=0, second=0, microsecond=0)
+    samples_dir = Path(__file__).resolve().parent.parent / "static" / "samples"
+    # Note: image_path points to real downloaded CC/Pexels/Unsplash aerial photos copied into UPLOAD_DIR
     samples = [
-        # (frame_id, label, conf, track, zone, ts_offset_min, dlat, dlon, alt, speed, bbox, is_night, desc)
-        ("demo-f001", "Car", 0.93, "track-car-01", "Main Gate", 0, 0.00000, 0.00000, 34.0, 4.2, [210, 162, 340, 232], False, "Blue sedan entering Main Gate driveway."),
-        ("demo-f002", "Person", 0.88, "track-person-02", "Main Gate", 6, 0.00045, 0.00030, 38.5, 5.1, [270, 148, 318, 238], False, "Pedestrian walking past Main Gate checkpoint."),
-        ("demo-f003", "Car", 0.91, "track-car-01", "Main Gate", 12, 0.00090, 0.00080, 42.0, 6.2, [260, 162, 390, 232], False, "Same blue sedan spotted idling near Main Gate."),
-        ("demo-f004", "Car", 0.90, "track-car-01", "Main Gate", 18, 0.00120, 0.00035, 36.0, 4.8, [300, 162, 430, 232], False, "Repeated sighting of track-car-01 at Main Gate."),
-        ("demo-f005", "Truck", 0.87, "track-truck-03", "Garage", 24, 0.00070, -0.00045, 41.0, 5.4, [330, 152, 500, 240], False, "Delivery truck parked near Garage loading bay."),
-        ("demo-f006", "Motorcycle", 0.84, "track-moto-04", "East Fence", 30, -0.00020, -0.00025, 35.5, 4.0, [225, 168, 305, 234], False, "Maintenance motorcycle traveling along East Fence."),
-        ("demo-f007", "Person", 0.92, "track-person-05", "Main Gate", -825, 0.00018, 0.00014, 32.0, 3.6, [315, 146, 365, 238], True, "Person observed near Main Gate during after-hours window."),
+        ("demo-f001", "Car", 0.94, "track-car-01", "North Lot", 0, 0.00000, 0.00000, 38.0, 4.4, [375, 290, 465, 330], False, "Overhead sweep of North Lot showing active vehicle parking."),
+        ("demo-f002", "Vehicle", 0.89, "track-veh-02", "East Access", 6, 0.00045, 0.00030, 35.0, 5.1, [810, 470, 945, 535], False, "East Access perimeter road and industrial fence line."),
+        ("demo-f003", "Car", 0.97, "track-car-01", "Main Gate", 12, 0.00090, 0.00080, 34.0, 4.2, [365, 268, 595, 380], False, "White coupe stationary in Main Gate lane during perimeter sweep."),
+        ("demo-f004", "Person", 0.93, "track-person-02", "Garage", 18, 0.00120, 0.00035, 36.5, 4.8, [295, 360, 345, 410], False, "Two individuals observed near parked vehicles in Garage courtyard."),
+        ("demo-f005", "Car", 0.92, "track-car-01", "West Deck", 24, 0.00070, -0.00045, 42.0, 6.1, [680, 290, 790, 380], False, "High-altitude sweep of West Deck exit lanes; normal vehicle flow."),
+        ("demo-f006", "Van", 0.91, "track-van-03", "South Bay", 30, -0.00020, -0.00025, 39.0, 5.4, [590, 82, 690, 162], False, "White utility van angled across bay; sedan passing center lane."),
+        ("demo-f007", "Car", 0.95, "track-car-04", "Night Lot", -825, 0.00018, 0.00014, 32.0, 3.6, [520, 210, 760, 390], True, "After-hours vehicle presence detected under floodlights at 00:15 UTC."),
     ]
     with db.connect() as con:
         con.execute(
             "INSERT INTO sessions(id,name,source,started_at,status) VALUES(?,?,?,?,?)",
-            ("demo-session", "Perimeter patrol · demo", "simulated", base.isoformat(timespec="seconds"), "complete"),
+            ("demo-session", "North Perimeter · Demo", "simulated", base.isoformat(timespec="seconds"), "complete"),
         )
         for idx, (fid, label, conf, track, zone, offset_m, dlat, dlon, alt, spd, bbox, is_night, desc) in enumerate(samples):
             ts_dt = base + timedelta(minutes=offset_m)
             ts = ts_dt.isoformat(timespec="seconds")
             lat, lon = SITE_LAT + dlat, SITE_LON + dlon
-            img_path = _generate_sample_frame_image(fid, label, zone, ts_dt.strftime("%H:%M UTC"), alt, spd, bbox, is_night=is_night)
+            src_img = samples_dir / f"{fid}.jpg"
+            img_path = None
+            if src_img.is_file():
+                target_img = UPLOAD_DIR / f"{fid}.jpg"
+                target_img.write_bytes(src_img.read_bytes())
+                img_path = str(target_img)
             con.execute(
                 "INSERT INTO frames(id,session_id,frame_no,timestamp,latitude,longitude,altitude,speed,drone_status,zone,description,source,image_path) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (fid, "demo-session", idx * 30, ts, lat, lon, alt, spd, "active", zone, desc, "simulated", img_path),
@@ -290,7 +296,7 @@ def seed_demo():
             )
             db.sync_frame_fts(con, fid)
 
-        # Open high-severity after-hours person alert
+        # Open high-severity after-hours alert
         ev_high = uuid.uuid4().hex[:8]
         con.execute(
             """INSERT INTO events(
@@ -299,12 +305,12 @@ def seed_demo():
             ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 ev_high, "demo-session", "after_hours_person", "high",
-                "Person detected after hours near Main Gate",
-                "A person observation was recorded at 00:15 UTC near Main Gate (restricted window 22:00–06:00 UTC). Review footage immediately.",
-                "Person observed during after-hours (22:00–06:00 UTC)", 85,
+                "After-hours activity at Night Lot",
+                "Unscheduled presence detected at 00:15 UTC under floodlights (restricted window 22:00–06:00 UTC). Immediate review recommended.",
+                "Activity detected during after-hours (22:00–06:00 UTC)", 88,
                 (base + timedelta(minutes=-825)).isoformat(timespec="seconds"),
                 SITE_LAT + 0.00018, SITE_LON + 0.00014, "demo-inc-high",
-                json.dumps(["demo-f007"]), "person:track-person-05", "open", "simulated",
+                json.dumps(["demo-f007"]), "person:track-car-04", "open", "simulated",
             ),
         )
 
@@ -317,18 +323,18 @@ def seed_demo():
             ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 ev_rep, "demo-session", "repeated_sighting", "medium",
-                "Repeated Car sightings near Main Gate",
-                "Track 'track-car-01' appeared in 3 observations across the patrol. Review frames to confirm authorized access.",
+                "Repeated vehicle sightings · Main Gate",
+                "Track 'track-car-01' appeared in 3 observations across North Lot, Main Gate, and West Deck.",
                 "Repeated track observed in 3+ sampled frames", 66,
                 (base + timedelta(minutes=18)).isoformat(timespec="seconds"),
                 SITE_LAT + 0.00090, SITE_LON + 0.00080, "demo-inc-rep",
-                json.dumps(["demo-f001", "demo-f003", "demo-f004"]), "car:track-car-01", "open", "simulated",
+                json.dumps(["demo-f003", "demo-f001", "demo-f005"]), "car:track-car-01", "open", "simulated",
             ),
         )
 
-        # Pre-seeded ACKNOWLEDGED alert (so Acknowledged tab isn't blank in demo!)
+        # Pre-seeded ACKNOWLEDGED alert
         ev_ack = uuid.uuid4().hex[:8]
-        ack_ts = (base + timedelta(minutes=24)).isoformat(timespec="seconds")
+        ack_ts = (base + timedelta(minutes=18)).isoformat(timespec="seconds")
         con.execute(
             """INSERT INTO events(
                 id,session_id,kind,severity,title,detail,rule,risk_score,
@@ -336,19 +342,19 @@ def seed_demo():
             ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 ev_ack, "demo-session", "zone_entry", "medium",
-                "Delivery truck at Garage loading bay",
-                "Vehicle 'track-truck-03' arrived at Garage loading bay at 14:24 UTC. Scheduled vendor delivery.",
-                "Vehicle entry monitored at Garage", 48,
-                ack_ts, SITE_LAT + 0.00070, SITE_LON - 0.00045, "demo-inc-ack",
-                json.dumps(["demo-f005"]), "truck:track-truck-03", "acknowledged", ack_ts, "simulated",
+                "Individuals near Garage courtyard",
+                "Two individuals observed standing beside parked vehicles during daytime sweep.",
+                "Person proximity check in Garage zone", 46,
+                ack_ts, SITE_LAT + 0.00120, SITE_LON + 0.00035, "demo-inc-ack",
+                json.dumps(["demo-f004"]), "person:track-person-02", "acknowledged", ack_ts, "simulated",
             ),
         )
         con.execute(
             "INSERT INTO event_audit(event_id, old_status, new_status, note, changed_at) VALUES(?,?,?,?,?)",
-            (ev_ack, "open", "acknowledged", "Guard confirmed scheduled delivery van.", ack_ts),
+            (ev_ack, "open", "acknowledged", "Verified as facility staff during shift change.", ack_ts),
         )
 
-        # Pre-seeded DISMISSED alert (so Dismissed tab isn't blank in demo!)
+        # Pre-seeded DISMISSED alert
         ev_dis = uuid.uuid4().hex[:8]
         dis_ts = (base + timedelta(minutes=30)).isoformat(timespec="seconds")
         con.execute(
@@ -358,14 +364,14 @@ def seed_demo():
             ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 ev_dis, "demo-session", "zone_entry", "low",
-                "Motorcycle patrol along East Fence",
-                "Track 'track-moto-04' crossed East Fence perimeter at 14:30 UTC.",
-                "Perimeter vehicle motion check", 24,
+                "Utility van parked at South Bay",
+                "White utility van parked across loading bay lane during maintenance window.",
+                "Bay obstruction check", 24,
                 dis_ts, SITE_LAT - 0.00020, SITE_LON - 0.00025, "demo-inc-dis",
-                json.dumps(["demo-f006"]), "moto:track-moto-04", "dismissed", dis_ts, "simulated",
+                json.dumps(["demo-f006"]), "van:track-van-03", "dismissed", dis_ts, "simulated",
             ),
         )
         con.execute(
             "INSERT INTO event_audit(event_id, old_status, new_status, note, changed_at) VALUES(?,?,?,?,?)",
-            (ev_dis, "open", "dismissed", "Authorized maintenance crew.", dis_ts),
+            (ev_dis, "open", "dismissed", "Authorized contractor maintenance vehicle.", dis_ts),
         )

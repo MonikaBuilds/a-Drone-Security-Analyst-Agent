@@ -36,7 +36,7 @@ class ApiIntegrationTests(unittest.TestCase):
         high = next(e for e in events if e["kind"] == "after_hours_person")
         self.assertEqual(high["severity"], "high")
         self.assertTrue(len(high["evidence_frames"]) >= 1)
-        self.assertEqual(high["evidence_frames"][0]["zone"], "Main Gate")
+        self.assertEqual(high["evidence_frames"][0]["zone"], "Night Lot")
 
         patch = self.client.patch(
             f"/api/events/{high['id']}",
@@ -69,7 +69,7 @@ class ApiIntegrationTests(unittest.TestCase):
         res = self.client.post("/api/chat", json={"question": "What objects were in the video?"})
         self.assertEqual(res.status_code, 200)
         data = res.json()
-        self.assertIn("Car (3)", data["answer"])
+        self.assertIn("Car (4)", data["answer"])
         self.assertTrue(len(data["trace"]) >= 1)
         tool_names = [t["tool"] for t in data["trace"]]
         self.assertIn("count_objects", tool_names)
