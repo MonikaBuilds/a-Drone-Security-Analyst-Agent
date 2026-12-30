@@ -1,0 +1,11 @@
+fastapi>=0.115,<1
+uvicorn[standard]>=0.30,<1
+python-multipart>=0.0.9
+opencv-python-headless>=4.9,<5
+pydantic>=2.7,<3
+python-dotenv>=1,<2
+
+# Optional object inference backend. CPU PyTorch is installed alongside this
+# package; CUDA users should install a matching PyTorch build first.
+ultralytics>=8.4,<9
+
