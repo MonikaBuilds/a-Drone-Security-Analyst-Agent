@@ -19,6 +19,8 @@ const state = {
 
 let map = null;
 let mapLayer = null;
+let droneMarker = null;
+let _lastMapFrameId = null;
 let chart = null;
 let toastTimer = null;
 let searchTimer = null;
@@ -438,6 +440,8 @@ function renderMap(telemetry = [], events = []) {
     mapLayer = L.layerGroup().addTo(map);
   }
   mapLayer.clearLayers();
+  droneMarker = null;
+  _lastMapFrameId = null;
   const bounds = [];
 
   // Draw perimeter geofence & individual zone badges aligned with every sample frame
@@ -1089,6 +1093,22 @@ function syncVideoOverlay() {
     }
   }
   preloadNeighbors(idx);
+  // Sync live drone marker on Perimeter Map without rebuilding layers (zero lag)
+  if (map && f.id !== _lastMapFrameId && f.latitude != null && f.longitude != null) {
+    _lastMapFrameId = f.id;
+    const lat = Number(f.latitude), lon = Number(f.longitude);
+    if (Number.isFinite(lat) && Number.isFinite(lon)) {
+      if (!droneMarker) {
+        droneMarker = L.circleMarker([lat, lon], {
+          radius: 9, color: '#ffffff', weight: 2.5, fillColor: '#2563eb', fillOpacity: 1,
+        }).addTo(mapLayer);
+      } else {
+        droneMarker.setLatLng([lat, lon]);
+      }
+      droneMarker.bringToFront();
+      map.panTo([lat, lon], { animate: true, duration: 0.25 });
+    }
+  }
   $$('.tl-tick').forEach(n => n.classList.toggle('is-active', n.dataset.frameId === f.id));
   const hitEv = (state.events || []).find(e => e.status === 'open' && (e.frame_ids || []).includes(f.id));
   if (hitEv) {
