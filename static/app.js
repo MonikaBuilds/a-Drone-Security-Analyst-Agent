@@ -196,6 +196,43 @@ function applyHeroDetail(f) {
   if (f.has_image) drawFrameCached($('#heroCanvas'), f.id, f.objects_detail || []);
 }
 
+function triggerLiveAlertFeedback(ev, { showToast = true } = {}) {
+  if (!ev) return;
+  state.selectedEventId = ev.id;
+  const isMed = ev.severity === 'medium';
+  $$('.inbox-card').forEach(c => {
+    const match = c.dataset.eventId === ev.id;
+    c.classList.toggle('is-selected', match);
+    if (match) {
+      c.classList.remove('is-live-hit', 'is-medium');
+      void c.offsetWidth; // restart CSS animation cleanly
+      c.classList.add('is-live-hit');
+      if (isMed) c.classList.add('is-medium');
+      let badge = c.querySelector('.live-pill');
+      if (!badge) {
+        const top = c.querySelector('.inbox-top');
+        if (top) {
+          badge = document.createElement('span');
+          badge.className = 'live-pill';
+          badge.textContent = 'LIVE';
+          top.insertBefore(badge, top.children[1] || null);
+        }
+      }
+      c.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } else {
+      c.querySelector('.live-pill')?.remove();
+      c.classList.remove('is-live-hit', 'is-medium');
+    }
+  });
+  const countEl = $('#inboxCount');
+  if (countEl) {
+    countEl.classList.remove('is-pulsing');
+    void countEl.offsetWidth;
+    countEl.classList.add('is-pulsing');
+  }
+  if (showToast) toast(`LIVE ALERT · ${ev.title}`, 3500);
+}
+
 function selectHeroFrame(frameId, eventId = null) {
   if (!frameId) return;
   state.selectedFrameId = frameId;
@@ -215,13 +252,12 @@ function selectHeroFrame(frameId, eventId = null) {
   $$('.tl-tick').forEach(n => n.classList.toggle('is-active', n.dataset.frameId === frameId));
   const hitEv = (state.events || []).find(e => e.status === 'open' && (e.frame_ids || []).includes(frameId));
   if (hitEv) {
-    state.selectedEventId = hitEv.id;
-    if (state.playTimer && !_seenLiveAlertIds.has(hitEv.id)) {
-      _seenLiveAlertIds.add(hitEv.id);
-      toast(`LIVE ALERT · ${hitEv.title}`, 3500);
-    }
+    const firstTime = state.playTimer && !_seenLiveAlertIds.has(hitEv.id);
+    if (firstTime) _seenLiveAlertIds.add(hitEv.id);
+    triggerLiveAlertFeedback(hitEv, { showToast: Boolean(firstTime) });
+  } else {
+    $$('.inbox-card').forEach(c => c.classList.toggle('is-selected', c.dataset.eventId === state.selectedEventId));
   }
-  $$('.inbox-card').forEach(c => c.classList.toggle('is-selected', c.dataset.eventId === state.selectedEventId));
 
   const cached = state.frameCache.get(frameId);
   if (cached?.detail) {
@@ -829,6 +865,10 @@ $$('#demoMenu [data-scenario]').forEach(b => b.addEventListener('click', async (
     if (res.session_id) state.sessionId = res.session_id;
     toast(`Test event added (${(res.events_created || []).length} new alert(s))`);
     await refreshAllViews({ focusFrameId: res.frame_id || null });
+    const newestOpen = (state.events || []).find(e => e.status === 'open');
+    if (newestOpen && (res.events_created || []).length) {
+      triggerLiveAlertFeedback(newestOpen, { showToast: false });
+    }
   } catch (err) {
     toast(`Simulation failed: ${err.message}`, 4500);
   }
@@ -1052,11 +1092,12 @@ function syncVideoOverlay() {
   $$('.tl-tick').forEach(n => n.classList.toggle('is-active', n.dataset.frameId === f.id));
   const hitEv = (state.events || []).find(e => e.status === 'open' && (e.frame_ids || []).includes(f.id));
   if (hitEv) {
-    state.selectedEventId = hitEv.id;
-    $$('.inbox-card').forEach(c => c.classList.toggle('is-selected', c.dataset.eventId === hitEv.id));
-    if (!_seenLiveAlertIds.has(hitEv.id)) {
+    const firstTime = !_seenLiveAlertIds.has(hitEv.id);
+    if (firstTime) {
       _seenLiveAlertIds.add(hitEv.id);
-      toast(`LIVE ALERT · ${hitEv.title}`, 3500);
+      triggerLiveAlertFeedback(hitEv, { showToast: true });
+    } else {
+      $$('.inbox-card').forEach(c => c.classList.toggle('is-selected', c.dataset.eventId === hitEv.id));
     }
   }
 }
