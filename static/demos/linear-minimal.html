@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo 1 · Linear Minimal (Crisp White)</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Inter, system-ui, sans-serif; background: #fff; color: #0a0a0a; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    .demo-switch { display: flex; align-items: center; gap: 6px; padding: 6px 16px; background: #111; color: #fff; font-size: 11px; flex: none; }
+    .demo-switch a { color: #a1a1aa; text-decoration: none; padding: 4px 10px; border-radius: 5px; font-weight: 500; }
+    .demo-switch a.active { background: #fff; color: #000; font-weight: 600; }
+    header { height: 52px; border-bottom: 1px solid #ececec; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; flex: none; }
+    .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; letter-spacing: -0.02em; }
+    nav { display: flex; gap: 20px; font-size: 13px; color: #71717a; }
+    nav a { color: inherit; text-decoration: none; padding: 15px 0; border-bottom: 2px solid transparent; }
+    nav a.active { color: #0a0a0a; border-color: #0a0a0a; font-weight: 500; }
+    .btn { height: 32px; padding: 0 12px; border-radius: 6px; border: 1px solid #e4e4e7; background: #fff; font-size: 12px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+    .btn-dark { background: #0a0a0a; color: #fff; border-color: #0a0a0a; }
+    main { flex: 1; display: grid; grid-template-columns: 1fr 340px; min-height: 0; }
+    .left { padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+    .meta-row { display: flex; justify-content: space-between; align-items: center; }
+    .meta-row h1 { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #52525b; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #10b981; }
+    .dot.red { background: #ef4444; }
+    .dot.amber { background: #f59e0b; }
+    .video-frame { position: relative; flex: 1; min-height: 0; border-radius: 10px; overflow: hidden; border: 1px solid #e4e4e7; background: #000; }
+    .video-frame img { width: 100%; height: 100%; object-fit: cover; }
+    .bbox { position: absolute; left: 38%; top: 41%; width: 24%; height: 22%; border: 2px solid #fff; border-radius: 4px; box-shadow: 0 0 0 1px rgba(0,0,0,0.4); }
+    .bbox span { position: absolute; top: -22px; left: -2px; background: #0a0a0a; color: #fff; font-size: 10px; font-weight: 600; padding: 2px 7px; border-radius: 3px; }
+    .scrubber { height: 40px; display: flex; align-items: center; gap: 12px; font-size: 12px; color: #71717a; }
+    .bar { flex: 1; height: 4px; background: #f4f4f5; border-radius: 99px; position: relative; }
+    .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 58%; background: #0a0a0a; border-radius: 99px; }
+    .bar b { position: absolute; left: 12%; top: -2px; width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
+    .bar em { position: absolute; left: 58%; top: -4px; width: 12px; height: 12px; border-radius: 50%; background: #0a0a0a; border: 2px solid #fff; box-shadow: 0 0 0 1px #0a0a0a; }
+    .right { border-left: 1px solid #ececec; display: flex; flex-direction: column; min-height: 0; }
+    .r-head { padding: 14px 18px; border-bottom: 1px solid #ececec; font-size: 12px; font-weight: 600; color: #71717a; text-transform: uppercase; letter-spacing: 0.04em; display: flex; justify-content: space-between; }
+    .alert { padding: 14px 18px; border-bottom: 1px solid #f4f4f5; display: flex; flex-direction: column; gap: 6px; cursor: pointer; }
+    .alert:hover { background: #fafafa; }
+    .alert-top { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 600; }
+    .alert p { font-size: 12px; color: #71717a; line-height: 1.45; }
+    .ask { margin-top: auto; padding: 14px 18px; border-top: 1px solid #ececec; display: flex; gap: 8px; }
+    .ask input { flex: 1; height: 34px; border: 1px solid #e4e4e7; border-radius: 6px; padding: 0 10px; font-size: 12px; outline: none; }
+  </style>
+</head>
+<body>
+  <div class="demo-switch">
+    <span>CONCEPT PREVIEW:</span>
+    <a class="active" href="/static/demos/linear-minimal.html">1 · Linear Minimal (Crisp White)</a>
+    <a href="/static/demos/map-first.html">2 · Map-First GIS (Verkada)</a>
+    <a href="/static/demos/tactical-glass.html">3 · Tactical Glass 50/50 (Skydio)</a>
+    <a href="/" style="margin-left:auto;">← Back to Live App</a>
+  </div>
+  <header>
+    <div class="brand"><i data-lucide="shield" style="width:16px;height:16px;"></i> Aegis</div>
+    <nav>
+      <a class="active" href="#">Console</a>
+      <a href="#">Alerts</a>
+      <a href="#">Evidence</a>
+      <a href="#">Reports</a>
+    </nav>
+    <div style="display:flex;gap:8px;">
+      <button class="btn">Mixed Patrol ▾</button>
+      <button class="btn btn-dark">Upload video</button>
+    </div>
+  </header>
+  <main>
+    <section class="left">
+      <div class="meta-row">
+        <h1>Main Gate · North Perimeter</h1>
+        <span class="pill"><span class="dot"></span> Dock A · Alt 34m · 4.2 m/s</span>
+      </div>
+      <div class="video-frame">
+        <img src="/static/samples/demo-f003.jpg" alt="Aerial drone view">
+        <div class="bbox"><span>Car · 97%</span></div>
+      </div>
+      <div class="scrubber">
+        <i data-lucide="play" style="width:15px;height:15px;color:#0a0a0a;"></i>
+        <span>07:42 PM</span>
+        <div class="bar"><b></b><i></i><em></em></div>
+        <span>08:00 PM</span>
+      </div>
+    </section>
+    <aside class="right">
+      <div class="r-head"><span>Alerts</span><span>2 open</span></div>
+      <div class="alert">
+        <div class="alert-top"><span><span class="dot red" style="display:inline-block;margin-right:6px;"></span>After-hours activity</span><span style="color:#a1a1aa;font-weight:400;">05:45 AM</span></div>
+        <p>Unscheduled presence at Night Lot during restricted window.</p>
+      </div>
+      <div class="alert">
+        <div class="alert-top"><span><span class="dot amber" style="display:inline-block;margin-right:6px;"></span>Repeated vehicle</span><span style="color:#a1a1aa;font-weight:400;">07:48 PM</span></div>
+        <p>track-car-01 observed across 3 perimeter zones.</p>
+      </div>
+      <div class="ask">
+        <input placeholder="Ask Aegis AI about this patrol…">
+        <button class="btn btn-dark">Ask</button>
+      </div>
+    </aside>
+  </main>
+  <script>window.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+</body>
+</html>
