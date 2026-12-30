@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/app.css?v=4">
 </head>
 <body>
   <div class="shell">
@@ -49,11 +49,11 @@
           <span class="live-pill"><span class="live-dot"></span><span id="dockState">DOCK-A ACTIVE</span></span>
         </div>
         <div class="top-right">
-          <div class="select-wrap">
-            <select id="sessionSelect" class="select select-clean" aria-label="Select patrol">
-              <option value="">All patrols</option>
-            </select>
-            <i data-lucide="chevron-down" class="select-chevron ic-cyan"></i>
+          <div class="menu-wrap">
+            <button type="button" class="btn" id="sessionMenuBtn" aria-expanded="false">
+              <span id="sessionLabel">All patrols</span> <i data-lucide="chevron-down" class="ic-cyan"></i>
+            </button>
+            <div class="menu-pop" id="sessionMenu" hidden></div>
           </div>
           <label class="btn btn-primary" role="button">
             <i data-lucide="upload"></i> Upload video
@@ -250,6 +250,6 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" crossorigin="" defer></script>
-  <script src="/static/app.js" defer></script>
+  <script src="/static/app.js?v=4" defer></script>
 </body>
 </html>
