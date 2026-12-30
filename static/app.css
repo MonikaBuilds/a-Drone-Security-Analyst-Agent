@@ -302,3 +302,11 @@ svg.lucide { width: 15px; height: 15px; stroke-width: 1.75; flex: none; }
   .view { display: none !important; }
   #view-report { display: block !important; }
 }
+
+/* Expanded Perimeter Map Overlay */
+#mapCard.is-expanded {
+  position: fixed; inset: 66px 24px 20px 24px; z-index: 65;
+  box-shadow: 0 24px 64px rgba(9, 9, 11, 0.28);
+  border-color: #d4d4d8;
+}
+#mapCard.is-expanded .map-canvas { height: 100%; }
