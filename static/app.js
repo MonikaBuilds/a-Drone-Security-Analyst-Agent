@@ -246,7 +246,7 @@ async function loadConsole() {
   try {
     const [ov, frames, tel] = await Promise.all([
       api(`/api/overview${qs()}`),
-      api(`/api/frames${qs({ limit: 40 })}`),
+      api(`/api/frames${qs({ limit: 200 })}`),
       api(`/api/telemetry${qs()}`),
     ]);
     state.site = ov.site;
