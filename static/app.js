@@ -293,7 +293,13 @@ function syncVideoToggle() {
   const heroVideo = $('#heroVideo');
   const heroCanvas = $('#heroCanvas');
   if (!toggleBtn || !heroVideo || !heroCanvas) return;
-  if (s && s.source === 'uploaded_video') {
+  const isVideo = Boolean(s && s.source === 'uploaded_video');
+  // Hide unrelated mock-demo triggers when viewing a real YOLO video session
+  $$('#demoMenu [data-scenario]').forEach(item => {
+    const isRealVideoBtn = item.dataset.scenario === 'video_patrol';
+    item.style.display = (isVideo && !isRealVideoBtn) ? 'none' : '';
+  });
+  if (isVideo) {
     toggleBtn.style.display = 'inline-flex';
     const src = `/api/sessions/${encodeURIComponent(s.id)}/video`;
     if (heroVideo.dataset.src !== src) {
@@ -674,13 +680,16 @@ $$('#demoMenu [data-scenario]').forEach(b => b.addEventListener('click', async (
   $('#demoMenu').hidden = true;
   const scenario = b.dataset.scenario;
   try {
-    const res = await api(`/api/simulate?scenario=${encodeURIComponent(scenario)}`, { method: 'POST' });
+    const sidParam = scenario !== 'video_patrol' && state.sessionId
+      ? `&session_id=${encodeURIComponent(state.sessionId)}`
+      : '';
+    const res = await api(`/api/simulate?scenario=${encodeURIComponent(scenario)}${sidParam}`, { method: 'POST' });
     if (scenario === 'video_patrol' && res.session_id) {
       pollVideoSession(res.session_id, 'sample_patrol.mp4');
       return;
     }
     if (res.session_id) state.sessionId = res.session_id;
-    toast(`Simulation updated (${(res.events_created || []).length} new alert(s))`);
+    toast(`Test event added (${(res.events_created || []).length} new alert(s))`);
     await refreshAllViews({ focusFrameId: res.frame_id || null });
   } catch (err) {
     toast(`Simulation failed: ${err.message}`, 4500);
