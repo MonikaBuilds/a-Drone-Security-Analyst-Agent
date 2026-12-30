@@ -446,7 +446,9 @@ function renderMap(telemetry = [], events = []) {
   _lastMapFrameId = null;
   const bounds = [];
 
-  // Draw perimeter geofence & individual zone badges aligned with every sample frame
+  const isDense = state.frames.length > 12;
+
+  // Draw clean perimeter geofence (and patrol route only on sparse curated sessions)
   if (pts.length) {
     const ll = pts.map(p => [p.lat, p.lon]);
     const lats = ll.map(p => p[0]);
@@ -458,42 +460,54 @@ function renderMap(telemetry = [], events = []) {
       [Math.max(...lats) + pad, Math.max(...lons) + pad],
       [Math.max(...lats) + pad, Math.min(...lons) - pad],
     ];
-    L.polygon(fence, { color: '#38bdf8', weight: 1.5, dashArray: '6 4', fillColor: '#38bdf8', fillOpacity: 0.05 }).addTo(mapLayer);
-    L.polyline(ll, { color: '#818cf8', weight: 2.5, dashArray: '5 5', opacity: 0.9 }).addTo(mapLayer);
+    L.polygon(fence, { color: '#2563eb', weight: 1.5, dashArray: '6 5', fillColor: '#2563eb', fillOpacity: 0.05 }).addTo(mapLayer);
+    if (!isDense) {
+      L.polyline(ll, { color: '#818cf8', weight: 2, dashArray: '5 5', opacity: 0.75 }).addTo(mapLayer);
+    }
     ll.forEach(c => bounds.push(c));
 
     // Dock A anchor
-    L.circleMarker(ll[0], { radius: 6, color: '#fff', weight: 1.5, fillColor: '#34d399', fillOpacity: 1 })
+    L.circleMarker(ll[0], { radius: 6, color: '#fff', weight: 2, fillColor: '#10b981', fillOpacity: 1 })
       .bindPopup('<b>Dock A · Home Base</b>').addTo(mapLayer);
   }
 
-  // Plot every sample frame's exact zone & highlight the active selected frame!
+  // Only plot individual frame pins on sparse curated patrols; keep dense video maps calm & clean
   const alertFrameIds = new Set(events.filter(e => e.status === 'open').flatMap(e => e.frame_ids || []));
-  state.frames.forEach(f => {
-    if (f.latitude == null || f.longitude == null) return;
-    const lat = Number(f.latitude), lon = Number(f.longitude);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon) || (Math.abs(lat) < 0.001 && Math.abs(lon) < 0.001)) return;
-    const isActive = f.id === state.selectedFrameId;
-    const isAlert = alertFrameIds.has(f.id);
-    const color = isActive ? '#38bdf8' : isAlert ? '#fb7185' : '#a78bfa';
+  if (!isDense) {
+    state.frames.forEach(f => {
+      if (f.latitude == null || f.longitude == null) return;
+      const lat = Number(f.latitude), lon = Number(f.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || (Math.abs(lat) < 0.001 && Math.abs(lon) < 0.001)) return;
+      const isActive = f.id === state.selectedFrameId;
+      const isAlert = alertFrameIds.has(f.id);
+      const color = isActive ? '#2563eb' : isAlert ? '#ef4444' : '#71717a';
 
-    L.circleMarker([lat, lon], {
-      radius: isActive ? 9 : isAlert ? 7 : 5,
-      color: isActive ? '#ffffff' : color,
-      weight: isActive ? 2.5 : 1.5,
-      fillColor: color,
-      fillOpacity: isActive ? 1 : 0.8,
-    })
-      .bindTooltip(`<span class="zone-label ${isAlert ? 'is-alert' : ''}">${esc(f.zone || 'Zone')}</span>`, {
-        permanent: isActive || isAlert,
-        direction: 'top',
-        offset: [0, -8],
-        className: 'zone-tt-clear',
+      L.circleMarker([lat, lon], {
+        radius: isActive ? 8 : isAlert ? 6 : 4.5,
+        color: '#ffffff',
+        weight: isActive ? 2.5 : 1.5,
+        fillColor: color,
+        fillOpacity: 1,
       })
-      .on('click', () => selectHeroFrame(f.id))
-      .addTo(mapLayer);
-    bounds.push([lat, lon]);
-  });
+        .bindTooltip(`<span class="zone-label ${isAlert ? 'is-alert' : ''}">${esc(f.zone || 'Zone')}</span>`, {
+          permanent: isActive || isAlert,
+          direction: 'top',
+          offset: [0, -8],
+          className: 'zone-tt-clear',
+        })
+        .on('click', () => selectHeroFrame(f.id))
+        .addTo(mapLayer);
+      bounds.push([lat, lon]);
+    });
+  } else {
+    state.frames.forEach(f => {
+      if (f.latitude == null || f.longitude == null) return;
+      const lat = Number(f.latitude), lon = Number(f.longitude);
+      if (Number.isFinite(lat) && Number.isFinite(lon) && (Math.abs(lat) > 0.001 || Math.abs(lon) > 0.001)) {
+        bounds.push([lat, lon]);
+      }
+    });
+  }
 
   if (bounds.length > 1) {
     state.lastMapSession = state.sessionId;
@@ -1096,25 +1110,11 @@ function syncVideoOverlay() {
     }
   }
   preloadNeighbors(idx);
-  // Sync live drone radar pin, growing flown trail & telemetry cursor (zero lag)
+  // Sync single clean pulsing drone radar pin & telemetry cursor (zero spaghetti trail)
   if (f.id !== _lastMapFrameId) {
     _lastMapFrameId = f.id;
-    // Live trail of flown valid GPS frames up to current idx
-    const trailPts = [];
-    for (let i = 0; i <= idx; i++) {
-      const fr = state.frames[i];
-      const tlat = Number(fr?.latitude), tlon = Number(fr?.longitude);
-      if (fr?.latitude != null && Number.isFinite(tlat) && Number.isFinite(tlon) && (Math.abs(tlat) > 0.001 || Math.abs(tlon) > 0.001)) {
-        trailPts.push([tlat, tlon]);
-      }
-    }
-    if (map && trailPts.length) {
-      const [lat, lon] = trailPts[trailPts.length - 1];
-      if (!liveTrail) {
-        liveTrail = L.polyline(trailPts, { color: '#2563eb', weight: 3.5, opacity: 0.9 }).addTo(mapLayer);
-      } else {
-        liveTrail.setLatLngs(trailPts);
-      }
+    const lat = Number(f?.latitude), lon = Number(f?.longitude);
+    if (map && f?.latitude != null && f?.longitude != null && Number.isFinite(lat) && Number.isFinite(lon) && (Math.abs(lat) > 0.001 || Math.abs(lon) > 0.001)) {
       if (!droneMarker) {
         droneMarker = L.marker([lat, lon], {
           zIndexOffset: 1000,
@@ -1128,7 +1128,7 @@ function syncVideoOverlay() {
       } else {
         droneMarker.setLatLng([lat, lon]);
       }
-      map.panTo([lat, lon], { animate: true, duration: 0.3 });
+      map.panTo([lat, lon], { animate: true, duration: 0.35 });
     }
     // Highlight active point on Flight telemetry chart
     if (chart && chart.data?.datasets?.length >= 2) {
