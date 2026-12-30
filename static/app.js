@@ -13,6 +13,8 @@ const state = {
   site: null,
   pollTimer: null,
   playTimer: null,
+  frameCache: new Map(),
+  lastMapSession: null,
 };
 
 let map = null;
@@ -120,6 +122,80 @@ function drawTacticalBox(canvas, imageUrl, details = [], { showLabel = true } = 
   img.src = imageUrl;
 }
 
+function drawFrameCached(canvas, frameId, details = []) {
+  const cached = state.frameCache.get(frameId);
+  if (cached?.img?.complete) {
+    drawTacticalBoxImg(canvas, cached.img, details);
+    return;
+  }
+  const img = new Image();
+  img.onload = () => {
+    state.frameCache.set(frameId, { ...(state.frameCache.get(frameId) || {}), img });
+    if (state.selectedFrameId === frameId) drawTacticalBoxImg(canvas, img, details);
+  };
+  img.src = `/api/frames/${encodeURIComponent(frameId)}/image`;
+}
+
+function drawTacticalBoxImg(canvas, img, details = [], { showLabel = true } = {}) {
+  const ctx = canvas.getContext('2d');
+  if (canvas.width !== img.naturalWidth) canvas.width = img.naturalWidth;
+  if (canvas.height !== img.naturalHeight) canvas.height = img.naturalHeight;
+  ctx.drawImage(img, 0, 0);
+
+  details.forEach(o => {
+    if (!Array.isArray(o.bbox) || o.bbox.length !== 4) return;
+    const [x1, y1, x2, y2] = o.bbox;
+    const color = String(o.label).toLowerCase() === 'person' ? '#ef4444' : '#38bdf8';
+    const w = x2 - x1;
+    const h = y2 - y1;
+    const cLen = Math.max(12, Math.min(26, w * 0.22, h * 0.22));
+    ctx.fillStyle = color === '#ef4444' ? 'rgba(239,68,68,0.10)' : 'rgba(56,189,248,0.10)';
+    ctx.fillRect(x1, y1, w, h);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(2.5, img.naturalWidth / 340);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1 + cLen); ctx.lineTo(x1, y1); ctx.lineTo(x1 + cLen, y1);
+    ctx.moveTo(x2 - cLen, y1); ctx.lineTo(x2, y1); ctx.lineTo(x2, y1 + cLen);
+    ctx.moveTo(x1, y2 - cLen); ctx.lineTo(x1, y2); ctx.lineTo(x1 + cLen, y2);
+    ctx.moveTo(x2 - cLen, y2); ctx.lineTo(x2, y2); ctx.lineTo(x2, y2 - cLen);
+    ctx.stroke();
+    if (showLabel) {
+      const text = `${o.label.toUpperCase()} ${Math.round((o.confidence || 0.9) * 100)}%`;
+      ctx.font = `700 ${Math.max(11, Math.round(img.naturalWidth / 58))}px "JetBrains Mono", monospace`;
+      const tw = ctx.measureText(text).width + 12;
+      const th = 22;
+      const ty = Math.max(4, y1 - th - 4);
+      ctx.fillStyle = color;
+      ctx.fillRect(x1, ty, tw, th);
+      ctx.fillStyle = '#070a0f';
+      ctx.fillText(text, x1 + 6, ty + 15);
+    }
+  });
+}
+
+function preloadNeighbors(idx) {
+  [idx + 1, idx + 2, idx + 3].forEach(i => {
+    const f = state.frames[i];
+    if (!f || state.frameCache.has(f.id)) return;
+    const entry = { img: null, detail: null };
+    state.frameCache.set(f.id, entry);
+    const img = new Image();
+    img.src = `/api/frames/${encodeURIComponent(f.id)}/image`;
+    entry.img = img;
+    api(`/api/frames/${encodeURIComponent(f.id)}`).then(d => { entry.detail = d; }).catch(() => {});
+  });
+}
+
+function applyHeroDetail(f) {
+  $('#hudFeedLabel').textContent = `OPTICAL · ${(f.zone || 'PERIMETER').toUpperCase()}`;
+  $('#hudTelemetry').textContent = `ALT ${f.altitude ?? '—'}m · SPD ${f.speed ?? '—'}m/s`;
+  $('#hudCoords').textContent = f.latitude != null
+    ? `${Number(f.latitude).toFixed(5)}°N, ${Number(f.longitude).toFixed(5)}°W`
+    : 'NO GPS FIX';
+  $('#hudTime').textContent = fmtTime(f.timestamp);
+  if (f.has_image) drawFrameCached($('#heroCanvas'), f.id, f.objects_detail || []);
+}
+
 function selectHeroFrame(frameId, eventId = null) {
   if (!frameId) return;
   state.selectedFrameId = frameId;
@@ -133,29 +209,29 @@ function selectHeroFrame(frameId, eventId = null) {
     const pct = state.frames.length > 1 ? (idx / (state.frames.length - 1)) * 100 : 100;
     const prog = $('#tlProgress');
     if (prog) prog.style.width = `${pct}%`;
+    preloadNeighbors(idx);
   }
 
   $$('.tl-tick').forEach(n => n.classList.toggle('is-active', n.dataset.frameId === frameId));
   $$('.inbox-card').forEach(c => c.classList.toggle('is-selected', c.dataset.eventId === state.selectedEventId));
 
-  api(`/api/frames/${encodeURIComponent(frameId)}`).then(f => {
-    $('#hudFeedLabel').textContent = `OPTICAL · ${(f.zone || 'PERIMETER').toUpperCase()}`;
-    $('#hudTelemetry').textContent = `ALT ${f.altitude ?? '—'}m · SPD ${f.speed ?? '—'}m/s`;
-    $('#hudCoords').textContent = f.latitude != null
-      ? `${Number(f.latitude).toFixed(5)}°N, ${Number(f.longitude).toFixed(5)}°W`
-      : 'NO GPS FIX';
-    $('#hudTime').textContent = fmtTime(f.timestamp);
+  const cached = state.frameCache.get(frameId);
+  if (cached?.detail) {
+    applyHeroDetail(cached.detail);
+  } else {
+    api(`/api/frames/${encodeURIComponent(frameId)}`).then(f => {
+      state.frameCache.set(frameId, { ...(state.frameCache.get(frameId) || {}), detail: f });
+      if (state.selectedFrameId === frameId) applyHeroDetail(f);
+    }).catch(() => {});
+  }
 
-    if (f.has_image) {
-      drawTacticalBox($('#heroCanvas'), `/api/frames/${encodeURIComponent(frameId)}/image`, f.objects_detail || []);
+  // Only re-render map markers when NOT rapidly playing to avoid lag
+  if (map && !state.playTimer) {
+    const active = state.frames[idx];
+    if (active?.latitude != null && active?.longitude != null) {
+      map.panTo([Number(active.latitude), Number(active.longitude)], { animate: true, duration: 0.25 });
     }
-    if (map) {
-      renderMap(state.telemetry, state.events);
-      if (f.latitude != null && f.longitude != null) {
-        map.panTo([Number(f.latitude), Number(f.longitude)], { animate: true, duration: 0.35 });
-      }
-    }
-  }).catch(() => {});
+  }
 }
 
 async function loadConsole() {
@@ -336,7 +412,8 @@ function renderMap(telemetry = [], events = []) {
     bounds.push([lat, lon]);
   });
 
-  if (!state.selectedFrameId && bounds.length > 1) {
+  if (bounds.length > 1 && state.lastMapSession !== state.sessionId) {
+    state.lastMapSession = state.sessionId;
     map.fitBounds(bounds, { padding: [26, 26], maxZoom: 17 });
   }
 }
@@ -691,7 +768,7 @@ $('#tlPlay')?.addEventListener('click', () => {
     btn.classList.add('is-playing');
     btn.innerHTML = '<i data-lucide="pause"></i>';
     refreshIcons();
-    state.playTimer = setInterval(() => stepTimeline(1), 2200);
+    state.playTimer = setInterval(() => stepTimeline(1), 350);
   }
 });
 
