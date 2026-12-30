@@ -377,6 +377,7 @@ def telemetry_ingest(data: TelemetryPayload):
 def simulate(
     background_tasks: BackgroundTasks,
     scenario: str = Query(default="video_patrol", pattern="^(video_patrol|patrol|midnight_person|telemetry_fault)$"),
+    session_id: str = Query(default=""),
 ):
     samples_dir = ROOT / "static" / "samples"
 
@@ -409,7 +410,8 @@ def simulate(
         background_tasks.add_task(_process_uploaded_video_with_telemetry, target, sid)
         return {"session_id": sid, "scenario": scenario, "status": "processing", "source": "uploaded_video"}
 
-    sid = "demo-session"
+    # Stay inside the user's currently active session instead of unexpectedly jumping back to demo-session!
+    sid = session_id if (session_id and db.row("SELECT id FROM sessions WHERE id=?", (session_id,))) else "demo-session"
     if not db.row("SELECT id FROM sessions WHERE id=?", (sid,)):
         seed_demo()
     latest = db.row("SELECT COUNT(*) n FROM frames WHERE session_id=?", (sid,))["n"]
