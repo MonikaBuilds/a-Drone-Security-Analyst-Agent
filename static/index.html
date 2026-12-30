@@ -11,30 +11,33 @@
 </head>
 <body>
   <div class="shell">
-    <!-- Persistent SOC Left Icon Rail (Verkada Command / FlytBase FleetView pattern) -->
+    <!-- Persistent SOC Left Rail with vibrant color-coded Lucide icons -->
     <aside class="rail" aria-label="Workspace navigation">
       <div class="rail-logo" title="Aegis Security">
         <i data-lucide="shield-check"></i>
       </div>
       <button type="button" class="rail-btn is-active" data-tab="console" title="Live Console" aria-label="Live Console">
-        <i data-lucide="radar"></i>
+        <i data-lucide="radar" class="ic-cyan"></i>
       </button>
       <button type="button" class="rail-btn" data-tab="alerts" title="Alert Inbox" aria-label="Alert Inbox">
-        <i data-lucide="bell-ring"></i>
+        <i data-lucide="bell-ring" class="ic-rose"></i>
         <span id="railAlertBadge" class="rail-badge" hidden>0</span>
       </button>
       <button type="button" class="rail-btn" data-tab="evidence" title="Evidence Library" aria-label="Evidence Library">
-        <i data-lucide="film"></i>
+        <i data-lucide="film" class="ic-violet"></i>
       </button>
       <button type="button" class="rail-btn" data-tab="assistant" title="AI Analyst" aria-label="AI Analyst">
-        <i data-lucide="sparkles"></i>
+        <i data-lucide="sparkles" class="ic-amber"></i>
       </button>
       <button type="button" class="rail-btn" data-tab="report" title="Shift Report" aria-label="Shift Report">
-        <i data-lucide="file-text"></i>
+        <i data-lucide="file-text" class="ic-emerald"></i>
       </button>
       <div class="rail-spacer"></div>
+      <button type="button" class="rail-btn" id="themeBtn" title="Toggle Midnight / Light Theme" aria-label="Toggle theme">
+        <i data-lucide="sun-moon" class="ic-amber"></i>
+      </button>
       <button type="button" class="rail-btn" id="refreshBtn" title="Refresh" aria-label="Refresh">
-        <i data-lucide="refresh-cw"></i>
+        <i data-lucide="refresh-cw" class="ic-cyan"></i>
       </button>
     </aside>
 
@@ -42,7 +45,7 @@
     <div class="workspace">
       <header class="topbar">
         <div class="top-left">
-          <span class="top-title" id="siteTitle">Aegis · North Perimeter</span>
+          <span class="top-title"><span class="brand-dot"></span><span id="siteTitle">Aegis · North Perimeter</span></span>
           <span class="live-pill"><span class="live-dot"></span><span id="dockState">DOCK-A ACTIVE</span></span>
         </div>
         <div class="top-right">
@@ -55,17 +58,17 @@
           </label>
           <div class="menu-wrap">
             <button type="button" class="btn" id="demoMenuBtn" aria-expanded="false">
-              <i data-lucide="flask-conical"></i> Simulate
+              <i data-lucide="flask-conical" class="ic-violet"></i> Simulate <i data-lucide="chevron-down" class="ic-cyan"></i>
             </button>
             <div class="menu-pop" id="demoMenu" hidden>
               <button type="button" class="menu-item" data-scenario="patrol">
-                <b>Patrol frame</b><span>Add daytime gate sighting</span>
+                <b><i data-lucide="car" class="ic-cyan"></i> Patrol frame</b><span>Add daytime gate sighting</span>
               </button>
               <button type="button" class="menu-item" data-scenario="midnight_person">
-                <b>After-hours alert</b><span>Trigger midnight high-severity event</span>
+                <b><i data-lucide="moon" class="ic-rose"></i> After-hours alert</b><span>Trigger midnight high-severity event</span>
               </button>
               <button type="button" class="menu-item" data-scenario="telemetry_fault">
-                <b>Telemetry fault</b><span>Simulate GPS loss &amp; altitude spike</span>
+                <b><i data-lucide="triangle-alert" class="ic-amber"></i> Telemetry fault</b><span>Simulate GPS loss &amp; altitude spike</span>
               </button>
             </div>
           </div>
@@ -85,7 +88,7 @@
                 <span class="hud-chip" id="hudTelemetry">ALT 34m · SPD 4.2m/s</span>
               </div>
               <div class="hud-bottom">
-                <span class="hud-chip" id="hudCoords">37.42200°N, -122.08410°W</span>
+                <span class="hud-chip" id="hudCoords">37.67540°N, -122.39170°W</span>
                 <span class="hud-chip" id="hudTime">Sample feed</span>
               </div>
             </div>
@@ -93,14 +96,14 @@
             <div class="console-bottom-row">
               <div class="panel">
                 <div class="panel-head">
-                  <span>Perimeter map</span>
-                  <small id="mapStatus">7 waypoints</small>
+                  <span class="panel-head-title"><i data-lucide="map-pin" class="ic-emerald"></i> Perimeter map</span>
+                  <small id="mapStatus">7 zones</small>
                 </div>
                 <div id="liveMap" class="map-canvas"></div>
               </div>
               <div class="panel">
                 <div class="panel-head">
-                  <span>Flight telemetry</span>
+                  <span class="panel-head-title"><i data-lucide="activity" class="ic-cyan"></i> Flight telemetry</span>
                   <small id="chartStatus">Alt / Speed</small>
                 </div>
                 <div class="chart-wrap">
@@ -113,16 +116,30 @@
           <!-- Right Alert Inbox Rail -->
           <div class="panel inbox-panel">
             <div class="panel-head">
-              <span>Alert inbox</span>
+              <span class="panel-head-title"><i data-lucide="shield-alert" class="ic-rose"></i> Alert inbox</span>
               <small id="inboxCount">0 open</small>
             </div>
             <div id="inboxList" class="inbox-list"></div>
           </div>
         </div>
 
-        <!-- Bottom Semantic Event Timeline Scrubber -->
+        <!-- Enhanced VMS Semantic Timeline Scrubber -->
         <div class="timeline-bar">
-          <span class="timeline-label">TIMELINE</span>
+          <div class="tl-controls">
+            <button type="button" class="icon-btn" id="tlPrev" title="Previous frame" aria-label="Previous frame">
+              <i data-lucide="chevron-left" class="ic-cyan"></i>
+            </button>
+            <button type="button" class="icon-btn" id="tlPlay" title="Play patrol sequence" aria-label="Play patrol sequence">
+              <i data-lucide="play" class="ic-emerald"></i>
+            </button>
+            <button type="button" class="icon-btn" id="tlNext" title="Next frame" aria-label="Next frame">
+              <i data-lucide="chevron-right" class="ic-cyan"></i>
+            </button>
+          </div>
+          <div class="tl-meta">
+            <b>TIMELINE</b>
+            <span id="tlCounter">1 / 7</span>
+          </div>
           <div id="timelineTrack" class="timeline-track"></div>
         </div>
       </section>
@@ -168,7 +185,7 @@
             <option value="repeated_sighting">Repeated sighting</option>
             <option value="telemetry_anomaly">Telemetry fault</option>
           </select>
-          <button type="button" id="clearFilters" class="btn">Reset</button>
+          <button type="button" id="clearFilters" class="btn"><i data-lucide="rotate-ccw" class="ic-cyan"></i> Reset</button>
         </div>
         <div id="evidenceGrid" class="evidence-grid"></div>
       </section>
@@ -190,10 +207,10 @@
           </div>
           <div class="chat-compose-bar">
             <div class="chip-row">
-              <button type="button" class="btn btn-sm" data-prompt="What objects were in the video?">What objects were in the video?</button>
-              <button type="button" class="btn btn-sm" data-prompt="Give me a one-sentence summary">One-sentence summary</button>
-              <button type="button" class="btn btn-sm" data-prompt="What happened at midnight?">After-hours activity</button>
-              <button type="button" class="btn btn-sm" data-prompt="Any telemetry anomalies?">Telemetry status</button>
+              <button type="button" class="btn btn-sm" data-prompt="What objects were in the video?"><i data-lucide="scan-search" class="ic-cyan"></i> Objects seen</button>
+              <button type="button" class="btn btn-sm" data-prompt="Give me a one-sentence summary"><i data-lucide="sparkles" class="ic-amber"></i> One-sentence summary</button>
+              <button type="button" class="btn btn-sm" data-prompt="What happened at midnight?"><i data-lucide="moon" class="ic-rose"></i> After-hours activity</button>
+              <button type="button" class="btn btn-sm" data-prompt="Any telemetry anomalies?"><i data-lucide="activity" class="ic-emerald"></i> Telemetry status</button>
             </div>
             <form id="chatForm" style="display:flex;gap:8px;">
               <input id="chatInput" type="text" class="input" style="flex:1;" placeholder="Ask about the selected patrol…">
@@ -220,7 +237,7 @@
   <dialog id="frameModal" class="modal">
     <div class="modal-head">
       <h2 id="modalTitle">Frame detail</h2>
-      <button type="button" class="btn btn-sm" id="closeModal"><i data-lucide="x"></i></button>
+      <button type="button" class="btn btn-sm" id="closeModal"><i data-lucide="x" class="ic-rose"></i></button>
     </div>
     <div class="modal-body" id="modalBody"></div>
   </dialog>
