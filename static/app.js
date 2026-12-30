@@ -436,7 +436,10 @@ async function sendChat(question) {
     const chips = (res.evidence || []).slice(0, 6).map(e =>
       `<button type="button" class="evidence-chip" data-frame-id="${esc(e.frame_id)}">${esc(fmtTime(e.timestamp, false))} · ${esc(e.zone || 'Perimeter')} · ${esc(e.objects || 'Frame')}</button>`
     ).join('');
-    pending.innerHTML = `<strong>Aegis Assistant</strong>${esc(res.answer)}${chips ? `<div class="chip-row">${chips}</div>` : ''}`;
+    const traceHtml = (res.trace || []).length
+      ? `<details class="trace-box"><summary>How this was checked (${res.trace.length} step${res.trace.length === 1 ? '' : 's'})</summary>${res.trace.map(t => `<div><code>${esc(t.tool)}</code> → ${t.results} result(s)</div>`).join('')}</details>`
+      : '';
+    pending.innerHTML = `<strong>Aegis Assistant</strong>${esc(res.answer)}${chips ? `<div class="chip-row">${chips}</div>` : ''}${traceHtml}`;
   } catch (err) {
     pending.innerHTML = `<strong>Aegis Assistant</strong>Error: ${esc(err.message)}`;
   }
@@ -612,6 +615,18 @@ document.addEventListener('keydown', e => {
 });
 
 refreshAll();
-setInterval(() => {
-  if (state.tab === 'overview') loadOverview();
-}, 15000);
+
+// Live SSE push (replaces blind polling)
+if (typeof window.EventSource !== 'undefined') {
+  const es = new EventSource('/api/stream');
+  es.onmessage = event => {
+    try {
+      const msg = JSON.parse(event.data);
+      if (['telemetry', 'alert_updated', 'simulation', 'upload_complete'].includes(msg.type)) {
+        refreshAll();
+      }
+    } catch {
+      // Ignore keepalive or non-JSON frames
+    }
+  };
+}

@@ -1,22 +1,61 @@
+import asyncio
 import json
 import logging
 import re
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Query, Request, UploadFile
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from . import db
-from .ai_providers import answer_question, generate_one_sentence_summary, ollama_status
+from .agent import run_analyst_agent
+from .ai_providers import generate_one_sentence_summary, ollama_status
 from .config import MAX_UPLOAD_MB, ROOT, SITE_LAT, SITE_LON, UPLOAD_DIR
 from .engine import add_telemetry, analyze_events, detector_status, extract_video, now_iso, seed_demo
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("security-analyst")
-app = FastAPI(title="Aegis · Drone Security Analyst", version="2.0.0")
+app = FastAPI(title="Aegis · Drone Security Analyst", version="2.1.0")
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+
+# Lightweight in-process SSE broadcast hub (zero external broker required)
+_subscribers: set[asyncio.Queue] = set()
+
+
+def _broadcast(event_type: str, payload: dict | None = None):
+    msg = json.dumps({"type": event_type, "data": payload or {}, "at": now_iso()})
+    for q in list(_subscribers):
+        try:
+            q.put_nowait(msg)
+        except asyncio.QueueFull:
+            pass
+
+
+@app.get("/api/stream")
+async def event_stream(request: Request):
+    """Server-Sent Events stream pushing live telemetry, alert, and job updates."""
+    queue: asyncio.Queue = asyncio.Queue(maxsize=64)
+    _subscribers.add(queue)
+
+    async def generator():
+        try:
+            yield f"data: {json.dumps({'type': 'connected', 'at': now_iso()})}\n\n"
+            while not await request.is_disconnected():
+                try:
+                    data = await asyncio.wait_for(queue.get(), timeout=20.0)
+                    yield f"data: {data}\n\n"
+                except asyncio.TimeoutError:
+                    yield ": keepalive\n\n"
+        finally:
+            _subscribers.discard(queue)
+
+    return StreamingResponse(
+        generator(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.on_event("startup")
@@ -261,6 +300,18 @@ def frames(q: str = "", object: str = "", event: str = "", after: str = "", befo
 
 class EventStatusUpdate(BaseModel):
     status: str = Field(pattern="^(open|acknowledged|dismissed)$")
+    note: str | None = Field(default=None, max_length=500)
+
+
+class TelemetryPayload(BaseModel):
+    session_id: str | None = None
+    timestamp: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    altitude: float | None = None
+    speed: float | None = None
+    status: str = "active"
+    zone: str | None = None
 
 
 @app.get("/api/events")
@@ -268,14 +319,26 @@ def events(session_id: str = "", status: str = ""):
     return _all_events(session_id, status)
 
 
+@app.get("/api/events/{event_id}/audit")
+def event_audit(event_id: str):
+    if not db.row("SELECT id FROM events WHERE id=?", (event_id,)):
+        raise HTTPException(404, "Event not found")
+    return db.rows("SELECT * FROM event_audit WHERE event_id=? ORDER BY id DESC", (event_id,))
+
+
 @app.patch("/api/events/{event_id}")
 def update_event_status(event_id: str, body: EventStatusUpdate):
-    existing = db.row("SELECT id FROM events WHERE id=?", (event_id,))
+    existing = db.row("SELECT id, COALESCE(status, 'open') AS status FROM events WHERE id=?", (event_id,))
     if not existing:
         raise HTTPException(404, "Event not found")
     updated = now_iso()
     with db.connect() as con:
         con.execute("UPDATE events SET status=?, updated_at=? WHERE id=?", (body.status, updated, event_id))
+        con.execute(
+            "INSERT INTO event_audit(event_id, old_status, new_status, note, changed_at) VALUES(?,?,?,?,?)",
+            (event_id, existing["status"], body.status, body.note, updated),
+        )
+    _broadcast("alert_updated", {"event_id": event_id, "status": body.status})
     return {"ok": True, "id": event_id, "status": body.status, "updated_at": updated}
 
 
@@ -287,14 +350,15 @@ def telemetry(session_id: str = ""):
 
 
 @app.post("/api/telemetry")
-def telemetry_ingest(data: dict):
-    sid = data.get("session_id") or "demo-session"
+def telemetry_ingest(data: TelemetryPayload):
+    sid = data.session_id or "demo-session"
     if not db.row("SELECT id FROM sessions WHERE id=?", (sid,)):
         raise HTTPException(404, "Unknown session")
     try:
-        result = add_telemetry(sid, data, "live")
+        result = add_telemetry(sid, data.model_dump(), "live")
     except (TypeError, ValueError) as exc:
         raise HTTPException(422, str(exc))
+    _broadcast("telemetry", {"session_id": sid, **result})
     return {"ok": True, **result}
 
 
@@ -342,6 +406,7 @@ def simulate(scenario: str = Query(default="patrol", pattern="^(patrol|midnight_
 
     add_telemetry(sid, {"timestamp": ts, "latitude": lat, "longitude": lon, "altitude": 38.0, "speed": 4.2, "status": "active", "zone": zone})
     created = analyze_events(sid)
+    _broadcast("simulation", {"scenario": scenario, "frame_id": frame_id, "events_created": created})
     return {"frame_id": frame_id, "scenario": scenario, "events_created": created, "source": "simulated"}
 
 
@@ -350,11 +415,13 @@ def _process_uploaded_video(target: Path, sid: str):
         extract_video(target, sid)
         with db.connect() as con:
             con.execute("UPDATE sessions SET status='complete' WHERE id=?", (sid,))
-        analyze_events(sid)
+        created = analyze_events(sid)
+        _broadcast("upload_complete", {"session_id": sid, "events_created": created})
     except Exception:
         log.exception("Background video processing failed for session %s", sid)
         with db.connect() as con:
             con.execute("UPDATE sessions SET status='failed' WHERE id=?", (sid,))
+        _broadcast("upload_failed", {"session_id": sid})
 
 
 @app.post("/api/upload", status_code=202)
@@ -389,12 +456,7 @@ class ChatRequest(BaseModel):
 
 @app.post("/api/chat")
 def chat(request: ChatRequest):
-    return answer_question(
-        request.question,
-        _frames_with_objects(request.session_id),
-        _all_events(request.session_id),
-        _label_counts(request.session_id),
-    )
+    return run_analyst_agent(request.question, session_id=request.session_id)
 
 
 @app.get("/api/report")

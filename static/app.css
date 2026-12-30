@@ -369,3 +369,12 @@ a { color: inherit; text-decoration: none; }
   #view-report { display: block !important; }
   .card { box-shadow: none; border: 1px solid #d1d5db; }
 }
+
+.trace-box {
+  margin-top: 8px; padding: 6px 10px; border-radius: 6px;
+  background: var(--surface); border: 1px solid var(--border);
+  font-size: 11px; color: var(--text-muted);
+}
+.trace-box summary { cursor: pointer; font-weight: 600; color: var(--text-secondary); }
+.trace-box div { margin-top: 4px; }
+.trace-box code { background: var(--bg); padding: 1px 5px; border-radius: 4px; color: var(--accent); font-size: 10.5px; }

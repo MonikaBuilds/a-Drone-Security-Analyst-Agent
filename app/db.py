@@ -68,6 +68,15 @@ CREATE TABLE IF NOT EXISTS telemetry(
     anomaly TEXT,
     source TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS event_audit(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_id TEXT NOT NULL,
+    old_status TEXT NOT NULL,
+    new_status TEXT NOT NULL,
+    note TEXT,
+    changed_at TEXT NOT NULL,
+    FOREIGN KEY(event_id) REFERENCES events(id)
+);
 CREATE INDEX IF NOT EXISTS idx_frames_time ON frames(timestamp);
 CREATE INDEX IF NOT EXISTS idx_frames_session ON frames(session_id);
 CREATE INDEX IF NOT EXISTS idx_objects_label ON objects(label);
