@@ -30,6 +30,19 @@ function esc(v = '') {
   return String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+function summarizeObjects(raw) {
+  if (!raw) return 'Scanning…';
+  const counts = {};
+  raw.split(',').map(s => s.trim()).filter(Boolean).forEach(lbl => {
+    const k = lbl.toLowerCase();
+    counts[k] = (counts[k] || 0) + 1;
+  });
+  const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  if (!entries.length) return 'Scanning…';
+  if (entries.length === 1 && entries[0][1] === 1) return entries[0][0];
+  return entries.slice(0, 3).map(([k, n]) => `${n} ${k}`).join(' · ') + (entries.length > 3 ? ` +${entries.length - 3}` : '');
+}
+
 function fmtTime(val, withDate = true) {
   if (!val) return '—';
   const d = new Date(val);
@@ -245,7 +258,7 @@ function selectHeroFrame(frameId, eventId = null) {
   if (idx >= 0) {
     const fMeta = state.frames[idx];
     if ($('#tlCounter')) $('#tlCounter').textContent = `${idx + 1} / ${state.frames.length} · ${fMeta.zone || 'Zone'}`;
-    if ($('#tlActiveTitle')) $('#tlActiveTitle').textContent = `${fmtTime(fMeta.timestamp, false)} · ${fMeta.objects || 'Patrol'}`;
+    if ($('#tlActiveTitle')) $('#tlActiveTitle').textContent = `${fmtTime(fMeta.timestamp, false)} · ${summarizeObjects(fMeta.objects)}`;
     const pct = state.frames.length > 1 ? (idx / (state.frames.length - 1)) * 100 : 100;
     const prog = $('#tlProgress');
     if (prog) prog.style.width = `${pct}%`;
@@ -411,7 +424,7 @@ function renderTimeline(frames = [], events = []) {
   const pct = frames.length > 1 ? (idx / (frames.length - 1)) * 100 : 100;
   const activeF = frames[idx];
   if ($('#tlCounter')) $('#tlCounter').textContent = `${idx + 1} / ${frames.length} · ${activeF.zone || 'Zone'}`;
-  if ($('#tlActiveTitle')) $('#tlActiveTitle').textContent = `${fmtTime(activeF.timestamp, false)} · ${activeF.objects || 'Patrol'}`;
+  if ($('#tlActiveTitle')) $('#tlActiveTitle').textContent = `${fmtTime(activeF.timestamp, false)} · ${summarizeObjects(activeF.objects)}`;
   if ($('#tlStartTime')) $('#tlStartTime').textContent = fmtTime(frames[0].timestamp, false);
   if ($('#tlEndTime')) $('#tlEndTime').textContent = fmtTime(frames[frames.length - 1].timestamp, false);
 
@@ -1047,28 +1060,31 @@ function drawOverlayBoxes(overlay, videoEl, details = []) {
   if (overlay.height !== videoEl.videoHeight) overlay.height = videoEl.videoHeight;
   const ctx = overlay.getContext('2d');
   ctx.clearRect(0, 0, overlay.width, overlay.height);
-  details.forEach(o => {
+  const showAllLabels = details.length <= 16;
+  details.forEach((o, i) => {
     if (!Array.isArray(o.bbox) || o.bbox.length !== 4) return;
     const [x1, y1, x2, y2] = o.bbox;
     const color = String(o.label).toLowerCase() === 'person' ? '#ef4444' : '#38bdf8';
     const w = x2 - x1, h = y2 - y1;
     const cLen = Math.max(10, Math.min(24, w * 0.22, h * 0.22));
     ctx.strokeStyle = color;
-    ctx.lineWidth = Math.max(2.5, overlay.width / 320);
+    ctx.lineWidth = Math.max(2, overlay.width / 380);
     ctx.beginPath();
     ctx.moveTo(x1, y1 + cLen); ctx.lineTo(x1, y1); ctx.lineTo(x1 + cLen, y1);
     ctx.moveTo(x2 - cLen, y1); ctx.lineTo(x2, y1); ctx.lineTo(x2, y1 + cLen);
     ctx.moveTo(x1, y2 - cLen); ctx.lineTo(x1, y2); ctx.lineTo(x1 + cLen, y2);
     ctx.moveTo(x2 - cLen, y2); ctx.lineTo(x2, y2); ctx.lineTo(x2, y2 - cLen);
     ctx.stroke();
-    const text = `${o.label.toUpperCase()} ${Math.round((o.confidence || 0.9) * 100)}%`;
-    ctx.font = `600 ${Math.max(11, Math.round(overlay.width / 56))}px "Inter", sans-serif`;
-    const tw = ctx.measureText(text).width + 10;
-    const ty = Math.max(4, y1 - 24);
-    ctx.fillStyle = color;
-    ctx.fillRect(x1, ty, tw, 20);
-    ctx.fillStyle = '#09090b';
-    ctx.fillText(text, x1 + 5, ty + 14);
+    if (showAllLabels || (o.confidence || 0) >= 0.45) {
+      const text = `${o.label.toUpperCase()} ${Math.round((o.confidence || 0.9) * 100)}%`;
+      ctx.font = `600 ${Math.max(10, Math.round(overlay.width / 68))}px "Inter", sans-serif`;
+      const tw = ctx.measureText(text).width + 8;
+      const ty = Math.max(4, y1 - 20);
+      ctx.fillStyle = color;
+      ctx.fillRect(x1, ty, tw, 17);
+      ctx.fillStyle = '#09090b';
+      ctx.fillText(text, x1 + 4, ty + 12);
+    }
   });
 }
 
@@ -1091,8 +1107,8 @@ function syncVideoOverlay() {
   const prog = $('#tlProgress');
   if (prog) prog.style.width = `${ratio * 100}%`;
   if ($('#tlCounter')) $('#tlCounter').textContent = `${idx + 1} / ${state.frames.length} · ${f.zone || 'Zone'}`;
-  if ($('#tlActiveTitle')) $('#tlActiveTitle').textContent = `${fmtTime(f.timestamp, false)} · ${f.objects || 'Scanning…'}`;
-  $('#hudFeedLabel').textContent = `LIVE 30 FPS · ${(f.zone || 'NORTH ACCESS').toUpperCase()}${f.objects ? ' · ' + f.objects.toUpperCase() : ''}`;
+  if ($('#tlActiveTitle')) $('#tlActiveTitle').textContent = `${fmtTime(f.timestamp, false)} · ${summarizeObjects(f.objects)}`;
+  $('#hudFeedLabel').textContent = `LIVE 30 FPS · ${(f.zone || 'NORTH ACCESS').toUpperCase()} · ${summarizeObjects(f.objects).toUpperCase()}`;
   $('#hudTelemetry').textContent = `ALT ${f.altitude ?? '—'}m · SPD ${f.speed ?? '—'}m/s`;
   $('#hudCoords').textContent = f.latitude != null
     ? `${Number(f.latitude).toFixed(5)}°N, ${Number(f.longitude).toFixed(5)}°W`
