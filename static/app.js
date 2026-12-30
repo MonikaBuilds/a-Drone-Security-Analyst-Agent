@@ -126,11 +126,16 @@ function selectHeroFrame(frameId, eventId = null) {
   if (eventId !== null) state.selectedEventId = eventId;
 
   const idx = state.frames.findIndex(f => f.id === frameId);
-  if (idx >= 0 && $('#tlCounter')) {
-    $('#tlCounter').textContent = `${idx + 1} / ${state.frames.length}`;
+  if (idx >= 0) {
+    const fMeta = state.frames[idx];
+    if ($('#tlCounter')) $('#tlCounter').textContent = `${idx + 1} / ${state.frames.length} · ${fMeta.zone || 'Zone'}`;
+    if ($('#tlActiveTitle')) $('#tlActiveTitle').textContent = `${fmtTime(fMeta.timestamp, false)} · ${fMeta.objects || 'Patrol'}`;
+    const pct = state.frames.length > 1 ? (idx / (state.frames.length - 1)) * 100 : 100;
+    const prog = $('#tlProgress');
+    if (prog) prog.style.width = `${pct}%`;
   }
 
-  $$('.tl-node').forEach(n => n.classList.toggle('is-active', n.dataset.frameId === frameId));
+  $$('.tl-tick').forEach(n => n.classList.toggle('is-active', n.dataset.frameId === frameId));
   $$('.inbox-card').forEach(c => c.classList.toggle('is-selected', c.dataset.eventId === state.selectedEventId));
 
   api(`/api/frames/${encodeURIComponent(frameId)}`).then(f => {
@@ -237,23 +242,33 @@ function renderInbox(events = []) {
 function renderTimeline(frames = [], events = []) {
   const track = $('#timelineTrack');
   if (!frames.length) {
-    track.innerHTML = '<span class="timeline-label">No frames indexed</span>';
+    track.innerHTML = '<div class="tl-rail"></div>';
+    if ($('#tlCounter')) $('#tlCounter').textContent = '0 / 0';
+    if ($('#tlStartTime')) $('#tlStartTime').textContent = '—';
+    if ($('#tlEndTime')) $('#tlEndTime').textContent = '—';
     return;
   }
   const eventByFrame = {};
   events.forEach(ev => (ev.frame_ids || []).forEach(fid => {
     if (!eventByFrame[fid] || ev.severity === 'high') eventByFrame[fid] = ev;
   }));
-  const idx = frames.findIndex(f => f.id === state.selectedFrameId);
-  if ($('#tlCounter')) $('#tlCounter').textContent = `${idx >= 0 ? idx + 1 : 1} / ${frames.length}`;
-  track.innerHTML = frames.map(f => {
+  const idx = Math.max(0, frames.findIndex(f => f.id === state.selectedFrameId));
+  const pct = frames.length > 1 ? (idx / (frames.length - 1)) * 100 : 100;
+  const activeF = frames[idx];
+  if ($('#tlCounter')) $('#tlCounter').textContent = `${idx + 1} / ${frames.length} · ${activeF.zone || 'Zone'}`;
+  if ($('#tlActiveTitle')) $('#tlActiveTitle').textContent = `${fmtTime(activeF.timestamp, false)} · ${activeF.objects || 'Patrol'}`;
+  if ($('#tlStartTime')) $('#tlStartTime').textContent = fmtTime(frames[0].timestamp, false);
+  if ($('#tlEndTime')) $('#tlEndTime').textContent = fmtTime(frames[frames.length - 1].timestamp, false);
+
+  const ticks = frames.map((f, i) => {
+    const pos = frames.length > 1 ? (i / (frames.length - 1)) * 100 : 50;
     const ev = eventByFrame[f.id];
-    const dotClass = ev ? ev.severity : '';
-    return `<button type="button" class="tl-node ${f.id === state.selectedFrameId ? 'is-active' : ''}" data-frame-id="${esc(f.id)}">
-      <span class="tl-node-top"><span class="tl-dot ${dotClass}"></span>${esc(fmtTime(f.timestamp, false))}</span>
-      <span class="tl-node-sub">${esc(f.zone || 'Zone')} · ${esc(f.objects || 'Frame')}</span>
-    </button>`;
+    const cls = ev ? ev.severity : (f.objects ? '' : 'quiet');
+    const title = `${fmtTime(f.timestamp, false)} · ${f.zone || 'Zone'} · ${f.objects || 'No detections'}${ev ? ' (' + ev.severity.toUpperCase() + ')' : ''}`;
+    return `<button type="button" class="tl-tick ${cls} ${f.id === state.selectedFrameId ? 'is-active' : ''}" style="left:${pos}%;" data-frame-id="${esc(f.id)}" title="${esc(title)}" aria-label="${esc(title)}"></button>`;
   }).join('');
+
+  track.innerHTML = `<div class="tl-rail"><div id="tlProgress" class="tl-progress" style="width:${pct}%;"></div>${ticks}</div>`;
 }
 
 function renderMap(telemetry = [], events = []) {
@@ -525,7 +540,7 @@ document.addEventListener('click', async e => {
     selectHeroFrame(inboxCard.dataset.focusFrame, inboxCard.dataset.eventId);
     return;
   }
-  const tlNode = e.target.closest('.tl-node[data-frame-id]');
+  const tlNode = e.target.closest('.tl-tick[data-frame-id]');
   if (tlNode) { selectHeroFrame(tlNode.dataset.frameId, null); return; }
 
   const promptBtn = e.target.closest('[data-prompt]');
