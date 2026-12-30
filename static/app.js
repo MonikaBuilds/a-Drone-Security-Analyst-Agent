@@ -54,6 +54,7 @@ async function loadDashboard() {
     $('#eventNav').textContent = data.events.length;
     $('#contextCount').textContent = `${data.frames} indexed frames`;
     renderDetector(data.detector);
+    renderSummary(data.summary, data.assistant);
     renderTelemetry(data.telemetry);
     renderEvents(data.events);
     renderObjectBreakdown(data.labels || []);
@@ -73,6 +74,13 @@ function renderDetector(detector={}) {
   $('#detectorTitle').textContent = configured ? `${modelName} object detection ready` : 'YOLO model not configured';
   $('#detectorMessage').textContent = detector.message || 'Video frames are indexed without claiming object detections.';
   $('#modelChip').textContent = configured ? `${modelName} · ${detector.device || 'READY'}` : 'NO MODEL';
+}
+
+function renderSummary(summaryText='', assistant={}) {
+  const node = $('#oneSentenceSummary');
+  if (node) node.textContent = summaryText || 'No indexed observations yet.';
+  const chip = $('#assistantChip');
+  if (chip) chip.textContent = assistant.available ? `OLLAMA · ${assistant.model || 'LOCAL'}` : 'FREE · LOCAL';
 }
 
 function renderTelemetry(item) {
@@ -114,7 +122,8 @@ function renderEvents(events=[]) {
       <span class="event-symbol" aria-hidden="true"><svg class="icon"><use href="#i-alert"/></svg></span>
       <div class="event-copy"><div class="event-title">${esc(event.title)}</div>
       <div class="event-detail">${esc(event.detail)}</div>
-      <div class="event-time"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>${esc(formattedTime(event.created_at))}<span>·</span>Risk ${Number(event.risk_score)||0}/100${frames.length ? `<span>·</span>${frames.length} evidence frames` : ''}</div></div>
+      <div class="event-time"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>${esc(formattedTime(event.created_at))}<span>·</span>Risk ${Number(event.risk_score)||0}/100${frames.length ? `<span>·</span>${frames.length} evidence frame${frames.length === 1 ? '' : 's'}` : ''}</div>
+      ${frames.length ? `<div class="evidence-links">${frames.slice(0,4).map(fid => `<button type="button" class="evidence-ref" data-frame-id="${esc(fid)}">${esc(fid)}</button>`).join('')}</div>` : ''}</div>
       <span class="severity ${severity}">${esc(severity)}</span>
     </article>`;
   }).join('') + '<div class="event-foot">Risk scores are rule-based prompts for human review.</div>';
@@ -220,6 +229,10 @@ $('#frameList').addEventListener('click',event => {
   const button = event.target.closest('[data-frame-id]');
   if (button) openFrame(button.dataset.frameId);
 });
+$('#eventList').addEventListener('click',event => {
+  const button = event.target.closest('[data-frame-id]');
+  if (button) openFrame(button.dataset.frameId);
+});
 $('#chatMessages').addEventListener('click',event => {
   const button = event.target.closest('[data-frame-id]');
   if (button) openFrame(button.dataset.frameId);
@@ -235,6 +248,16 @@ $('#simulate').addEventListener('click',async event => {
   setButtonBusy(button,true,'Adding frame…');
   try { await getJson('/api/simulate',{method:'POST'}); await loadDashboard(); toast('Simulated patrol observation recorded'); }
   catch (error) { toast(`Simulation failed: ${error.message}`); }
+  finally { setButtonBusy(button,false); }
+});
+$('#simulateMidnight').addEventListener('click',async event => {
+  const button = event.currentTarget;
+  setButtonBusy(button,true,'Triggering…');
+  try {
+    const res = await getJson('/api/simulate?scenario=midnight_person',{method:'POST'});
+    await loadDashboard();
+    toast(`Midnight test recorded (${(res.events_created||[]).length} new alert(s))`);
+  } catch (error) { toast(`Midnight test failed: ${error.message}`); }
   finally { setButtonBusy(button,false); }
 });
 $('#videoFile').addEventListener('change',async event => {
