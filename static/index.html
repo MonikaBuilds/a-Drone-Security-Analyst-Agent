@@ -3,290 +3,231 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Aegis — Drone Security Analyst</title>
+  <title>Aegis · Autonomous Drone Security Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
-  <svg class="icon-lib" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.4 8.2-8 10-4.6-1.8-8-5-8-10V6l8-3Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></symbol>
-    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.2"/></symbol>
-    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 21 20H3L12 3.5Z"/><path d="M12 9v5m0 3h.01"/></symbol>
-    <symbol id="i-frames" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16"/></symbol>
-    <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 1.9 5.9L20 11l-6.1 2.1L12 19l-1.9-5.9L4 11l6.1-2.1L12 3Z"/></symbol>
-    <symbol id="i-report" viewBox="0 0 24 24"><path d="M6 3.5h8l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M14 4v4h4M8 12h7M8 16h7"/></symbol>
-    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></symbol>
-    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></symbol>
-    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
-    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
-    <symbol id="i-send" viewBox="0 0 24 24"><path d="m21 3-7.2 18-3.6-7.2L3 10.2 21 3Z"/></symbol>
-    <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7"/></symbol>
-    <symbol id="i-car" viewBox="0 0 24 24"><path d="m4 11 1.5-4h13L20 11v6h-3v-2H7v2H4v-6Z"/></symbol>
-    <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="3"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/></symbol>
-    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.7 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.3-3"/></symbol>
-  </svg>
-
-  <header class="app-header">
-    <a href="#overview" class="brand" data-tab-link="overview">
-      <span class="brand-badge"><svg class="icon"><use href="#i-shield"/></svg></span>
-      <span class="brand-text">Aegis<span>.</span></span>
-    </a>
-
-    <nav class="nav-tabs" role="tablist" aria-label="Primary workspace views">
-      <button type="button" class="nav-tab is-active" role="tab" data-tab="overview" aria-selected="true">
-        <svg class="icon"><use href="#i-grid"/></svg> Overview
-      </button>
-      <button type="button" class="nav-tab" role="tab" data-tab="alerts" aria-selected="false">
-        <svg class="icon"><use href="#i-alert"/></svg> Alerts <span id="badgeAlerts" class="tab-badge">0</span>
-      </button>
-      <button type="button" class="nav-tab" role="tab" data-tab="evidence" aria-selected="false">
-        <svg class="icon"><use href="#i-frames"/></svg> Evidence <span id="badgeFrames" class="tab-badge">0</span>
-      </button>
-      <button type="button" class="nav-tab" role="tab" data-tab="assistant" aria-selected="false">
-        <svg class="icon"><use href="#i-spark"/></svg> Assistant
-      </button>
-      <button type="button" class="nav-tab" role="tab" data-tab="report" aria-selected="false">
-        <svg class="icon"><use href="#i-report"/></svg> Report
-      </button>
-    </nav>
-
-    <div class="header-controls">
-      <select id="sessionSelect" class="select-field" aria-label="Select patrol session">
-        <option value="">All patrols</option>
-      </select>
-      <label class="btn btn-primary" role="button">
-        <svg class="icon"><use href="#i-upload"/></svg> Upload video
-        <input id="videoFile" type="file" accept="video/mp4,video/quicktime,video/x-msvideo,video/x-matroska,video/webm,video/x-m4v" hidden>
-      </label>
-      <div class="menu-wrap">
-        <button type="button" class="btn" id="demoMenuBtn" aria-expanded="false" aria-haspopup="menu">
-          Demo tools <svg class="icon"><use href="#i-more"/></svg>
-        </button>
-        <div class="menu-popover" id="demoMenu" role="menu" hidden>
-          <button type="button" class="menu-item" role="menuitem" data-scenario="patrol">
-            <b>Simulate patrol frame</b>
-            <span>Adds a vehicle sighting at the main gate</span>
-          </button>
-          <button type="button" class="menu-item" role="menuitem" data-scenario="midnight_person">
-            <b>Simulate midnight person</b>
-            <span>Triggers an after-hours high-severity alert</span>
-          </button>
-          <button type="button" class="menu-item" role="menuitem" data-scenario="telemetry_fault">
-            <b>Simulate telemetry fault</b>
-            <span>Tests missing GPS, altitude &amp; speed alerts</span>
-          </button>
-        </div>
+  <div class="shell">
+    <!-- Persistent SOC Left Icon Rail (Verkada Command / FlytBase FleetView pattern) -->
+    <aside class="rail" aria-label="Workspace navigation">
+      <div class="rail-logo" title="Aegis Security">
+        <i data-lucide="shield-check"></i>
       </div>
-    </div>
-  </header>
+      <button type="button" class="rail-btn is-active" data-tab="console" title="Live Console" aria-label="Live Console">
+        <i data-lucide="radar"></i>
+      </button>
+      <button type="button" class="rail-btn" data-tab="alerts" title="Alert Inbox" aria-label="Alert Inbox">
+        <i data-lucide="bell-ring"></i>
+        <span id="railAlertBadge" class="rail-badge" hidden>0</span>
+      </button>
+      <button type="button" class="rail-btn" data-tab="evidence" title="Evidence Library" aria-label="Evidence Library">
+        <i data-lucide="film"></i>
+      </button>
+      <button type="button" class="rail-btn" data-tab="assistant" title="AI Analyst" aria-label="AI Analyst">
+        <i data-lucide="sparkles"></i>
+      </button>
+      <button type="button" class="rail-btn" data-tab="report" title="Shift Report" aria-label="Shift Report">
+        <i data-lucide="file-text"></i>
+      </button>
+      <div class="rail-spacer"></div>
+      <button type="button" class="rail-btn" id="refreshBtn" title="Refresh" aria-label="Refresh">
+        <i data-lucide="refresh-cw"></i>
+      </button>
+    </aside>
 
-  <main class="container">
-    <div id="jobBanner" class="job-banner" hidden>
-      <span id="jobText">Processing uploaded video in the background…</span>
-    </div>
-
-    <!-- OVERVIEW VIEW -->
-    <section id="view-overview" class="view is-active" role="tabpanel">
-      <div class="view-header">
-        <div>
-          <h1 id="siteTitle">North Perimeter</h1>
-          <p id="overviewSubtitle">Real-time patrol overview and active alerts.</p>
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <header class="topbar">
+        <div class="top-left">
+          <span class="top-title" id="siteTitle">Aegis · North Perimeter</span>
+          <span class="live-pill"><span class="live-dot"></span><span id="dockState">DOCK-A ACTIVE</span></span>
         </div>
-        <span class="status-chip" id="visionChip">
-          <span class="status-dot demo" id="visionDot"></span>
-          <span id="visionLabel">Visual AI: Standby</span>
-        </span>
-      </div>
-
-      <div class="summary-bar">
-        <svg class="icon"><use href="#i-spark"/></svg>
-        <span id="shiftSummary">Loading patrol summary…</span>
-      </div>
-
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-label">Open alerts</div>
-          <div class="kpi-value" id="kpiOpen">0</div>
-          <div class="kpi-meta" id="kpiOpenMeta">Awaiting review</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Frames indexed</div>
-          <div class="kpi-value" id="kpiFrames">0</div>
-          <div class="kpi-meta">Searchable by object &amp; time</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Object sightings</div>
-          <div class="kpi-value" id="kpiObjects">0</div>
-          <div class="kpi-meta">Tracked frame observations</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Drone status</div>
-          <div class="kpi-value" id="kpiDrone" style="font-size:22px;padding-top:6px;">Standby</div>
-          <div class="kpi-meta" id="kpiTelemetry">Waiting for telemetry</div>
-        </div>
-      </div>
-
-      <div class="overview-grid">
-        <div class="stack">
-          <div class="card">
-            <div class="card-head">
-              <h2>Live patrol map</h2>
-              <span class="card-sub" id="mapCoord">No GPS fix</span>
-            </div>
-            <div id="liveMap" class="map-box" aria-label="Drone patrol map"></div>
-            <div class="map-footer">
-              <span id="flightMetrics">Altitude — · Speed —</span>
-              <span class="legend">
-                <span><i class="dot-blue"></i>Drone</span>
-                <span><i class="dot-green"></i>Dock A</span>
-                <span><i class="dot-red"></i>Alert</span>
-              </span>
-            </div>
-          </div>
-
-          <div class="card">
-            <div class="card-head">
-              <h2>Altitude &amp; speed</h2>
-              <span class="card-sub" id="chartCount">0 readings</span>
-            </div>
-            <div class="chart-box">
-              <canvas id="telemetryChart" aria-label="Altitude and speed trend chart"></canvas>
+        <div class="top-right">
+          <select id="sessionSelect" class="select" aria-label="Select patrol">
+            <option value="">All patrols</option>
+          </select>
+          <label class="btn btn-primary" role="button">
+            <i data-lucide="upload"></i> Upload video
+            <input id="videoFile" type="file" accept="video/mp4,video/quicktime,video/x-msvideo,video/x-matroska,video/webm,video/x-m4v" hidden>
+          </label>
+          <div class="menu-wrap">
+            <button type="button" class="btn" id="demoMenuBtn" aria-expanded="false">
+              <i data-lucide="flask-conical"></i> Simulate
+            </button>
+            <div class="menu-pop" id="demoMenu" hidden>
+              <button type="button" class="menu-item" data-scenario="patrol">
+                <b>Patrol frame</b><span>Add daytime gate sighting</span>
+              </button>
+              <button type="button" class="menu-item" data-scenario="midnight_person">
+                <b>After-hours alert</b><span>Trigger midnight high-severity event</span>
+              </button>
+              <button type="button" class="menu-item" data-scenario="telemetry_fault">
+                <b>Telemetry fault</b><span>Simulate GPS loss &amp; altitude spike</span>
+              </button>
             </div>
           </div>
         </div>
+      </header>
 
-        <div class="stack">
-          <div class="card" style="flex:1;">
-            <div class="card-head">
-              <h2>Priority alerts</h2>
-              <button type="button" class="btn btn-ghost btn-sm" data-tab-link="alerts">View all</button>
+      <div id="jobBanner" class="job-banner" hidden>Processing uploaded video in the background…</div>
+
+      <!-- 1. SPLIT-SCREEN LIVE COMMAND CONSOLE -->
+      <section id="view-console" class="view is-active">
+        <div class="console-grid">
+          <div class="console-left">
+            <div class="hero-feed">
+              <canvas id="heroCanvas" aria-label="Selected drone optical frame with detection overlay"></canvas>
+              <div class="hud-top">
+                <span class="hud-chip"><span class="rec-dot"></span><span id="hudFeedLabel">OPTICAL · MAIN GATE</span></span>
+                <span class="hud-chip" id="hudTelemetry">ALT 34m · SPD 4.2m/s</span>
+              </div>
+              <div class="hud-bottom">
+                <span class="hud-chip" id="hudCoords">37.42200°N, -122.08410°W</span>
+                <span class="hud-chip" id="hudTime">Sample feed</span>
+              </div>
             </div>
-            <div id="overviewAlerts" class="alert-list"></div>
+
+            <div class="console-bottom-row">
+              <div class="panel">
+                <div class="panel-head">
+                  <span>Perimeter map</span>
+                  <small id="mapStatus">7 waypoints</small>
+                </div>
+                <div id="liveMap" class="map-canvas"></div>
+              </div>
+              <div class="panel">
+                <div class="panel-head">
+                  <span>Flight telemetry</span>
+                  <small id="chartStatus">Alt / Speed</small>
+                </div>
+                <div class="chart-wrap">
+                  <canvas id="telemetryChart"></canvas>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div class="card">
-            <div class="card-head">
-              <h2>Detected objects</h2>
-              <span class="card-sub" id="mixTotal">0 total</span>
+          <!-- Right Alert Inbox Rail -->
+          <div class="panel inbox-panel">
+            <div class="panel-head">
+              <span>Alert inbox</span>
+              <small id="inboxCount">0 open</small>
             </div>
-            <div id="objectMix" class="mix-grid"></div>
+            <div id="inboxList" class="inbox-list"></div>
           </div>
         </div>
-      </div>
-    </section>
 
-    <!-- ALERTS VIEW -->
-    <section id="view-alerts" class="view" role="tabpanel">
-      <div class="view-header">
-        <div>
-          <h1>Alerts triage</h1>
-          <p>Review security and telemetry anomalies, inspect evidence, and record your decision.</p>
+        <!-- Bottom Semantic Event Timeline Scrubber -->
+        <div class="timeline-bar">
+          <span class="timeline-label">TIMELINE</span>
+          <div id="timelineTrack" class="timeline-track"></div>
         </div>
-        <div class="segmented" role="group" aria-label="Filter alerts by status">
-          <button type="button" class="seg-btn is-active" data-alert-status="open">Open</button>
-          <button type="button" class="seg-btn" data-alert-status="acknowledged">Acknowledged</button>
-          <button type="button" class="seg-btn" data-alert-status="dismissed">Dismissed</button>
-          <button type="button" class="seg-btn" data-alert-status="">All</button>
-        </div>
-      </div>
-      <div id="alertsList" class="alert-list"></div>
-    </section>
+      </section>
 
-    <!-- EVIDENCE VIEW -->
-    <section id="view-evidence" class="view" role="tabpanel">
-      <div class="view-header">
-        <div>
-          <h1>Evidence explorer</h1>
-          <p>Search indexed video frames by object, zone, event, or time window.</p>
+      <!-- 2. ALERT TRIAGE -->
+      <section id="view-alerts" class="view">
+        <div class="page-head">
+          <div>
+            <h1>Alert triage</h1>
+            <p>Review security and safety events with photo evidence and audit history.</p>
+          </div>
+          <div class="segmented">
+            <button type="button" class="seg-btn is-active" data-status="open">Open</button>
+            <button type="button" class="seg-btn" data-status="acknowledged">Acknowledged</button>
+            <button type="button" class="seg-btn" data-status="dismissed">Dismissed</button>
+            <button type="button" class="seg-btn" data-status="">All</button>
+          </div>
         </div>
-        <span class="card-sub" id="evidenceCount">0 frames</span>
-      </div>
-      <div class="card">
-        <div class="toolbar">
-          <input id="searchInput" type="search" class="input-field search-grow" placeholder="Search objects, zones, or descriptions… (press /)">
-          <select id="objectFilter" class="select-field" aria-label="Filter by object">
+        <div id="alertsFullList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </section>
+
+      <!-- 3. EVIDENCE LIBRARY -->
+      <section id="view-evidence" class="view">
+        <div class="page-head">
+          <div>
+            <h1>Evidence library</h1>
+            <p>Search aerial captures by object, zone, event, or time window.</p>
+          </div>
+          <span id="evCount" style="font-family:var(--mono);font-size:11px;color:var(--text-3);">0 frames</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <input id="searchInput" type="search" class="input" style="flex:1;min-width:220px;" placeholder="Search objects, zones, or descriptions…">
+          <select id="objectFilter" class="select">
             <option value="">All objects</option>
             <option value="Car">Cars</option>
             <option value="Person">People</option>
-            <option value="Truck">Trucks</option>
+            <option value="Van">Vans</option>
+            <option value="Vehicle">Vehicles</option>
           </select>
-          <select id="eventFilter" class="select-field" aria-label="Filter by alert type">
+          <select id="eventFilter" class="select">
             <option value="">All events</option>
-            <option value="after_hours_person">After-hours person</option>
-            <option value="loitering">Loitering</option>
+            <option value="after_hours_person">After-hours</option>
             <option value="repeated_sighting">Repeated sighting</option>
-            <option value="telemetry_anomaly">Telemetry anomaly</option>
+            <option value="telemetry_anomaly">Telemetry fault</option>
           </select>
-          <input id="afterInput" type="datetime-local" class="input-field" aria-label="From date and time">
-          <input id="beforeInput" type="datetime-local" class="input-field" aria-label="To date and time">
-          <button id="clearFilters" type="button" class="btn">Reset</button>
+          <button type="button" id="clearFilters" class="btn">Reset</button>
         </div>
-        <div id="frameGrid" class="frame-grid"></div>
-      </div>
-    </section>
+        <div id="evidenceGrid" class="evidence-grid"></div>
+      </section>
 
-    <!-- ASSISTANT VIEW -->
-    <section id="view-assistant" class="view" role="tabpanel">
-      <div class="view-header">
-        <div>
-          <h1>Security assistant</h1>
-          <p>Ask follow-up questions grounded strictly in the selected patrol's stored evidence.</p>
-        </div>
-        <span class="status-chip" id="assistantModeChip">Grounded local mode</span>
-      </div>
-      <div class="card assistant-shell">
-        <div id="chatStream" class="chat-stream" aria-live="polite">
-          <div class="chat-msg assistant">
-            <strong>Aegis Assistant</strong>
-            Ask about objects seen, alert timelines, after-hours activity, or request a one-sentence shift summary.
+      <!-- 4. AI ASSISTANT -->
+      <section id="view-assistant" class="view">
+        <div class="page-head">
+          <div>
+            <h1>AI Security Analyst</h1>
+            <p>Evidence-grounded Q&amp;A with inspectable tool-call reasoning traces.</p>
           </div>
         </div>
-        <div class="chat-footer">
-          <div class="prompt-row">
-            <button type="button" class="btn btn-sm" data-prompt="What objects were in the video?">What objects were in the video?</button>
-            <button type="button" class="btn btn-sm" data-prompt="Give me a one-sentence summary">One-sentence summary</button>
-            <button type="button" class="btn btn-sm" data-prompt="Summarise security incidents">Summarise incidents</button>
-            <button type="button" class="btn btn-sm" data-prompt="What happened at midnight?">What happened at midnight?</button>
-            <button type="button" class="btn btn-sm" data-prompt="Any telemetry anomalies?">Any telemetry anomalies?</button>
+        <div class="panel assistant-box">
+          <div id="chatStream" class="chat-stream">
+            <div class="chat-msg assistant">
+              <strong>Aegis Analyst</strong>
+              Ask about objects spotted, after-hours alerts, telemetry anomalies, or request a one-sentence shift summary.
+            </div>
           </div>
-          <form id="chatForm" class="chat-compose">
-            <input id="chatInput" type="text" class="input-field" placeholder="Ask a question about the selected patrol…" maxlength="1000" autocomplete="off">
-            <button type="submit" class="btn btn-primary">
-              <svg class="icon"><use href="#i-send"/></svg> Send
-            </button>
-          </form>
+          <div class="chat-compose-bar">
+            <div class="chip-row">
+              <button type="button" class="btn btn-sm" data-prompt="What objects were in the video?">What objects were in the video?</button>
+              <button type="button" class="btn btn-sm" data-prompt="Give me a one-sentence summary">One-sentence summary</button>
+              <button type="button" class="btn btn-sm" data-prompt="What happened at midnight?">After-hours activity</button>
+              <button type="button" class="btn btn-sm" data-prompt="Any telemetry anomalies?">Telemetry status</button>
+            </div>
+            <form id="chatForm" style="display:flex;gap:8px;">
+              <input id="chatInput" type="text" class="input" style="flex:1;" placeholder="Ask about the selected patrol…">
+              <button type="submit" class="btn btn-primary"><i data-lucide="send"></i> Send</button>
+            </form>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- REPORT VIEW -->
-    <section id="view-report" class="view" role="tabpanel">
-      <div class="view-header no-print">
-        <div>
-          <h1>Shift briefing</h1>
-          <p>Printable summary generated from stored patrol evidence.</p>
+      <!-- 5. SHIFT REPORT -->
+      <section id="view-report" class="view">
+        <div class="page-head no-print">
+          <div>
+            <h1>Shift briefing</h1>
+            <p>Printable summary generated from verified patrol logs.</p>
+          </div>
+          <button type="button" class="btn btn-primary" id="printReport"><i data-lucide="printer"></i> Print / Save PDF</button>
         </div>
-        <div style="display:flex;gap:8px;">
-          <button type="button" class="btn" id="refreshReport"><svg class="icon"><use href="#i-refresh"/></svg> Refresh</button>
-          <button type="button" class="btn btn-primary" id="printReport"><svg class="icon"><use href="#i-print"/></svg> Print / Save PDF</button>
-        </div>
-      </div>
-      <div id="reportCard" class="card">
-        <div class="empty-state">Loading shift report…</div>
-      </div>
-    </section>
-  </main>
-
-  <dialog id="frameModal" class="modal" aria-labelledby="modalTitle">
-    <div class="modal-head">
-      <h2 id="modalTitle">Frame evidence</h2>
-      <button type="button" id="closeModal" class="btn btn-ghost btn-sm" aria-label="Close"><svg class="icon"><use href="#i-close"/></svg></button>
+        <div class="panel" style="padding:18px;" id="reportBody">Loading briefing…</div>
+      </section>
     </div>
-    <div id="modalBody" class="modal-body"></div>
+  </div>
+
+  <dialog id="frameModal" class="modal">
+    <div class="modal-head">
+      <h2 id="modalTitle">Frame detail</h2>
+      <button type="button" class="btn btn-sm" id="closeModal"><i data-lucide="x"></i></button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
   </dialog>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast"></div>
 
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" crossorigin="" defer></script>
   <script src="/static/app.js" defer></script>
