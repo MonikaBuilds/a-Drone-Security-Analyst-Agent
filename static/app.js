@@ -660,7 +660,17 @@ document.addEventListener('click', async e => {
     return;
   }
   const tlNode = e.target.closest('.tl-tick[data-frame-id]');
-  if (tlNode) { selectHeroFrame(tlNode.dataset.frameId, null); return; }
+  if (tlNode) {
+    const fid = tlNode.dataset.frameId;
+    const hv = $('#heroVideo');
+    if (hv && hv.style.display !== 'none' && hv.duration && state.frames.length) {
+      const targetF = state.frames.find(fr => fr.id === fid);
+      const maxFrameNo = Math.max(1, ...state.frames.map(fr => Number(fr.frame_no) || 0));
+      if (targetF) hv.currentTime = ((Number(targetF.frame_no) || 0) / maxFrameNo) * hv.duration;
+    }
+    selectHeroFrame(fid, null);
+    return;
+  }
 
   const promptBtn = e.target.closest('[data-prompt]');
   if (promptBtn) { sendChat(promptBtn.dataset.prompt); return; }
@@ -890,7 +900,14 @@ $('#heroVideo')?.addEventListener('timeupdate', () => {
   const ov = $('#heroOverlay');
   if (!v || v.style.display === 'none' || !v.duration || !state.frames.length) return;
   const ratio = Math.min(1, Math.max(0, v.currentTime / v.duration));
-  const idx = Math.min(state.frames.length - 1, Math.floor(ratio * state.frames.length));
+  const maxFrameNo = Math.max(1, ...state.frames.map(fr => Number(fr.frame_no) || 0));
+  const targetFrameNo = ratio * maxFrameNo;
+  let idx = 0;
+  let bestDelta = Infinity;
+  for (let i = 0; i < state.frames.length; i++) {
+    const d = Math.abs((Number(state.frames[i].frame_no) || 0) - targetFrameNo);
+    if (d < bestDelta) { bestDelta = d; idx = i; }
+  }
   const f = state.frames[idx];
   const pct = ratio * 100;
   const prog = $('#tlProgress');
