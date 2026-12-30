@@ -452,6 +452,7 @@ function renderChart(series = []) {
   const alts = recent.map(r => r.altitude);
   const spds = recent.map(r => r.speed);
 
+  // Clean monochrome ink icons on minimal light theme
   if (chart) {
     chart.data.labels = labels;
     chart.data.datasets[0].data = alts;
@@ -465,8 +466,8 @@ function renderChart(series = []) {
     data: {
       labels,
       datasets: [
-        { label: 'Alt (m)', data: alts, borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.12)', fill: true, tension: 0.3, yAxisID: 'yA', pointRadius: 2.5 },
-        { label: 'Spd (m/s)', data: spds, borderColor: '#10b981', backgroundColor: 'transparent', tension: 0.3, yAxisID: 'yS', pointRadius: 2.5 },
+        { label: 'Alt (m)', data: alts, borderColor: '#09090b', backgroundColor: 'rgba(9,9,11,0.06)', fill: true, tension: 0.3, yAxisID: 'yA', pointRadius: 2 },
+        { label: 'Spd (m/s)', data: spds, borderColor: '#10b981', backgroundColor: 'transparent', tension: 0.3, yAxisID: 'yS', pointRadius: 2 },
       ],
     },
     options: {
@@ -696,16 +697,6 @@ $('#searchInput').addEventListener('input', () => { clearTimeout(searchTimer); s
 ['#objectFilter', '#eventFilter'].forEach(s => $(s).addEventListener('change', loadEvidence));
 $('#clearFilters').addEventListener('click', () => { $('#searchInput').value = ''; $('#objectFilter').value = ''; $('#eventFilter').value = ''; loadEvidence(); });
 $('#chatForm').addEventListener('submit', e => { e.preventDefault(); sendChat($('#chatInput').value); });
-$('#chatFab')?.addEventListener('click', () => {
-  $('#chatDrawer').hidden = false;
-  $('#chatFab').hidden = true;
-  refreshIcons();
-  $('#chatInput')?.focus();
-});
-$('#closeChatDrawer')?.addEventListener('click', () => {
-  $('#chatDrawer').hidden = true;
-  $('#chatFab').hidden = false;
-});
 
 $('#videoFile').addEventListener('change', async e => {
   const file = e.target.files?.[0];
