@@ -213,6 +213,14 @@ function selectHeroFrame(frameId, eventId = null) {
   }
 
   $$('.tl-tick').forEach(n => n.classList.toggle('is-active', n.dataset.frameId === frameId));
+  const hitEv = (state.events || []).find(e => e.status === 'open' && (e.frame_ids || []).includes(frameId));
+  if (hitEv) {
+    state.selectedEventId = hitEv.id;
+    if (state.playTimer && !_seenLiveAlertIds.has(hitEv.id)) {
+      _seenLiveAlertIds.add(hitEv.id);
+      toast(`LIVE ALERT · ${hitEv.title}`, 3500);
+    }
+  }
   $$('.inbox-card').forEach(c => c.classList.toggle('is-selected', c.dataset.eventId === state.selectedEventId));
 
   const cached = state.frameCache.get(frameId);
@@ -843,6 +851,42 @@ $('#tlPlay')?.addEventListener('click', () => {
     state.playTimer = setInterval(() => stepTimeline(1), 350);
   }
 });
+
+// Real-time 30 FPS HTML5 video -> Timeline, HUD & Live Alert sync
+const _seenLiveAlertIds = new Set();
+$('#heroVideo')?.addEventListener('timeupdate', () => {
+  const v = $('#heroVideo');
+  if (!v || v.style.display === 'none' || !v.duration || !state.frames.length) return;
+  const ratio = Math.min(1, Math.max(0, v.currentTime / v.duration));
+  const idx = Math.min(state.frames.length - 1, Math.floor(ratio * state.frames.length));
+  const f = state.frames[idx];
+  const pct = ratio * 100;
+  const prog = $('#tlProgress');
+  if (prog) prog.style.width = `${pct}%`;
+
+  if ($('#tlCounter')) $('#tlCounter').textContent = `${idx + 1} / ${state.frames.length} · ${f.zone || 'Zone'}`;
+  if ($('#tlActiveTitle')) $('#tlActiveTitle').textContent = `${fmtTime(f.timestamp, false)} · ${f.objects || 'Scanning…'}`;
+  $('#hudFeedLabel').textContent = `LIVE 30 FPS · ${(f.zone || 'NORTH ACCESS').toUpperCase()}${f.objects ? ' · ' + f.objects.toUpperCase() : ''}`;
+  $('#hudTelemetry').textContent = `ALT ${f.altitude ?? '—'}m · SPD ${f.speed ?? '—'}m/s`;
+  $('#hudCoords').textContent = f.latitude != null
+    ? `${Number(f.latitude).toFixed(5)}°N, ${Number(f.longitude).toFixed(5)}°W`
+    : 'NO GPS FIX';
+  $('#hudTime').textContent = fmtTime(f.timestamp);
+
+  $$('.tl-tick').forEach(n => n.classList.toggle('is-active', n.dataset.frameId === f.id));
+
+  // Trigger live alert highlight & toast as the playhead crosses an alert frame
+  const hitEv = (state.events || []).find(e => e.status === 'open' && (e.frame_ids || []).includes(f.id));
+  if (hitEv) {
+    state.selectedEventId = hitEv.id;
+    $$('.inbox-card').forEach(c => c.classList.toggle('is-selected', c.dataset.eventId === hitEv.id));
+    if (!_seenLiveAlertIds.has(hitEv.id)) {
+      _seenLiveAlertIds.add(hitEv.id);
+      toast(`LIVE ALERT · ${hitEv.title}`, 3500);
+    }
+  }
+});
+$('#heroVideo')?.addEventListener('ended', () => _seenLiveAlertIds.clear());
 
 // Toggle native 30 FPS MP4 vs YOLO-annotated Snapshot Canvas
 $('#toggleVideoMode')?.addEventListener('click', () => {
