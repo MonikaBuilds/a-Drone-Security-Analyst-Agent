@@ -466,6 +466,7 @@ svg.lucide { width: 15px; height: 15px; stroke-width: 1.75; flex: none; }
   flex: 1; min-width: 0; border: 0; background: transparent;
   font-size: 13px; color: var(--ink); outline: none; padding: 4px 0;
 }
+.ai-composer-input:focus-visible { outline: none; }
 .ai-composer-input::placeholder { color: var(--ink-3); }
 .ai-send-btn {
   width: 32px; height: 32px; border-radius: 9px; flex: none;
