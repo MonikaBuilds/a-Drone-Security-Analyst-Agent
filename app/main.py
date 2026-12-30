@@ -363,51 +363,109 @@ def telemetry_ingest(data: TelemetryPayload):
 
 
 @app.post("/api/simulate")
-def simulate(scenario: str = Query(default="patrol", pattern="^(patrol|midnight_person|telemetry_fault)$")):
+def simulate(
+    background_tasks: BackgroundTasks,
+    scenario: str = Query(default="video_patrol", pattern="^(video_patrol|patrol|midnight_person|telemetry_fault)$"),
+):
+    samples_dir = ROOT / "static" / "samples"
+
+    # Real end-to-end YOLO11n video processing on the bundled surveillance clip
+    if scenario == "video_patrol":
+        src_video = samples_dir / "sample_patrol.mp4"
+        if not src_video.is_file():
+            raise HTTPException(404, "Bundled sample_patrol.mp4 not found")
+        sid = "live-video-" + uuid.uuid4().hex[:6]
+        target = UPLOAD_DIR / f"{sid}.mp4"
+        target.write_bytes(src_video.read_bytes())
+        with db.connect() as con:
+            con.execute(
+                "INSERT INTO sessions(id,name,source,started_at,status) VALUES(?,?,?,?,?)",
+                (sid, "Live YOLO video · Car patrol", "uploaded_video", now_iso(), "processing"),
+            )
+        background_tasks.add_task(_process_uploaded_video_with_telemetry, target, sid)
+        return {"session_id": sid, "scenario": scenario, "status": "processing", "source": "uploaded_video"}
+
     sid = "demo-session"
     if not db.row("SELECT id FROM sessions WHERE id=?", (sid,)):
         seed_demo()
     latest = db.row("SELECT COUNT(*) n FROM frames WHERE session_id=?", (sid,))["n"]
     i = latest + 1
-    lat = SITE_LAT + i * 0.00008
-    lon = SITE_LON + i * 0.00005
+    lat = SITE_LAT + (i % 6) * 0.00022
+    lon = SITE_LON + (i % 5) * 0.00018
 
     if scenario == "telemetry_fault":
         ts = now_iso()
         result = add_telemetry(
             sid,
-            {"timestamp": ts, "latitude": None, "longitude": None, "altitude": 620, "speed": 48, "status": "fault", "zone": "Perimeter"},
+            {"timestamp": ts, "latitude": SITE_LAT + 0.0003, "longitude": SITE_LON - 0.0002, "altitude": 620, "speed": 48, "status": "fault", "zone": "Perimeter"},
             source="simulated",
         )
-        return {"scenario": scenario, "source": "simulated", **result}
+        _broadcast("simulation", {"scenario": scenario, "session_id": sid, **result})
+        return {"scenario": scenario, "session_id": sid, "frame_id": result.get("linked_frame_id"), "source": "simulated", **result}
 
     if scenario == "midnight_person":
         midnight_dt = datetime.now(timezone.utc).replace(hour=0, minute=15, second=min(59, i % 60), microsecond=0)
         ts = midnight_dt.isoformat(timespec="seconds")
         frame_id = f"demo-mid-{uuid.uuid4().hex[:6]}"
-        label, zone = "Person", "Main Gate"
-        desc = "Person detected near Main Gate during after-hours patrol."
+        label, zone = "Person", "Night Lot"
+        desc = "After-hours person alert triggered near Night Lot."
+        src_img = samples_dir / "demo-f007.jpg"
+        bbox = [520, 210, 760, 390]
     else:
         ts = now_iso()
         frame_id = f"demo-live-{uuid.uuid4().hex[:6]}"
         label, zone = "Car", "Main Gate"
         desc = "Vehicle moving along Main Gate perimeter."
+        src_img = samples_dir / "demo-f003.jpg"
+        bbox = [365, 268, 595, 380]
+
+    img_path = None
+    if src_img.is_file():
+        dst_img = UPLOAD_DIR / f"{frame_id}.jpg"
+        dst_img.write_bytes(src_img.read_bytes())
+        img_path = str(dst_img)
 
     with db.connect() as con:
         con.execute(
-            "INSERT INTO frames(id,session_id,frame_no,timestamp,latitude,longitude,altitude,speed,drone_status,zone,description,source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-            (frame_id, sid, i * 30, ts, lat, lon, 38.0, 4.2, "active", zone, desc, "simulated"),
+            "INSERT INTO frames(id,session_id,frame_no,timestamp,latitude,longitude,altitude,speed,drone_status,zone,description,source,image_path) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (frame_id, sid, i * 30, ts, lat, lon, 38.0, 4.4, "active", zone, desc, "simulated", img_path),
         )
         con.execute(
             "INSERT INTO objects(frame_id,label,confidence,track_id,attributes) VALUES(?,?,?,?,?)",
-            (frame_id, label, 0.91, f"track-{label.lower()}-01", json.dumps({"zone": zone, "simulated": True})),
+            (frame_id, label, 0.91, f"track-{label.lower()}-01", json.dumps({"zone": zone, "bbox": bbox, "simulated": True})),
         )
         db.sync_frame_fts(con, frame_id)
 
-    add_telemetry(sid, {"timestamp": ts, "latitude": lat, "longitude": lon, "altitude": 38.0, "speed": 4.2, "status": "active", "zone": zone})
+    add_telemetry(sid, {"timestamp": ts, "latitude": lat, "longitude": lon, "altitude": 38.0, "speed": 4.4, "status": "active", "zone": zone})
     created = analyze_events(sid)
-    _broadcast("simulation", {"scenario": scenario, "frame_id": frame_id, "events_created": created})
-    return {"frame_id": frame_id, "scenario": scenario, "events_created": created, "source": "simulated"}
+    _broadcast("simulation", {"scenario": scenario, "session_id": sid, "frame_id": frame_id, "events_created": created})
+    return {"frame_id": frame_id, "session_id": sid, "scenario": scenario, "events_created": created, "source": "simulated"}
+
+
+def _process_uploaded_video_with_telemetry(target: Path, sid: str):
+    """Run real YOLO11n inference and attach simulated flight telemetry to each sampled frame."""
+    try:
+        extract_video(target, sid, sample_seconds=2.0, zone="North Access")
+        frames = db.rows("SELECT id, timestamp FROM frames WHERE session_id=? ORDER BY timestamp ASC", (sid,))
+        for idx, f in enumerate(frames):
+            lat = SITE_LAT + (idx % 6) * 0.00025
+            lon = SITE_LON + (idx % 5) * 0.00020
+            alt = round(34.0 + (idx % 4) * 2.5, 1)
+            spd = round(4.0 + (idx % 3) * 0.9, 1)
+            add_telemetry(
+                sid,
+                {"timestamp": f["timestamp"], "latitude": lat, "longitude": lon, "altitude": alt, "speed": spd, "status": "active", "zone": "North Access"},
+                source="live_video",
+            )
+        with db.connect() as con:
+            con.execute("UPDATE sessions SET status='complete' WHERE id=?", (sid,))
+        created = analyze_events(sid)
+        _broadcast("upload_complete", {"session_id": sid, "events_created": created})
+    except Exception:
+        log.exception("Background YOLO video processing failed for session %s", sid)
+        with db.connect() as con:
+            con.execute("UPDATE sessions SET status='failed' WHERE id=?", (sid,))
+        _broadcast("upload_failed", {"session_id": sid})
 
 
 def _process_uploaded_video(target: Path, sid: str):

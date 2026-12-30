@@ -64,14 +64,17 @@
               <i data-lucide="flask-conical" class="ic-violet"></i> Simulate <i data-lucide="chevron-down" class="ic-cyan"></i>
             </button>
             <div class="menu-pop" id="demoMenu" hidden>
+              <button type="button" class="menu-item" data-scenario="video_patrol">
+                <b><i data-lucide="video" class="ic-emerald"></i> Live YOLO video</b><span>Run YOLO11n on sample surveillance clip</span>
+              </button>
               <button type="button" class="menu-item" data-scenario="patrol">
-                <b><i data-lucide="car" class="ic-cyan"></i> Patrol frame</b><span>Add daytime gate sighting</span>
+                <b><i data-lucide="car" class="ic-cyan"></i> Patrol frame</b><span>Add daytime gate sighting snapshot</span>
               </button>
               <button type="button" class="menu-item" data-scenario="midnight_person">
                 <b><i data-lucide="moon" class="ic-rose"></i> After-hours alert</b><span>Trigger midnight high-severity event</span>
               </button>
               <button type="button" class="menu-item" data-scenario="telemetry_fault">
-                <b><i data-lucide="triangle-alert" class="ic-amber"></i> Telemetry fault</b><span>Simulate GPS loss &amp; altitude spike</span>
+                <b><i data-lucide="triangle-alert" class="ic-amber"></i> Telemetry fault</b><span>Simulate altitude &amp; speed spike alert</span>
               </button>
             </div>
           </div>
@@ -250,6 +253,6 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" crossorigin="" defer></script>
-  <script src="/static/app.js?v=4" defer></script>
+  <script src="/static/app.js?v=5" defer></script>
 </body>
 </html>

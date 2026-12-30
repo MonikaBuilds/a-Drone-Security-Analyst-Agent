@@ -535,9 +535,10 @@ document.addEventListener('click', async e => {
   if (pickSession) {
     state.sessionId = pickSession.dataset.pickSession;
     state.selectedFrameId = null;
+    state.selectedEventId = null;
     $('#sessionMenu').hidden = true;
     $('#sessionMenuBtn')?.setAttribute('aria-expanded', 'false');
-    loadConsole();
+    await refreshAllViews();
     return;
   }
 
@@ -551,9 +552,19 @@ document.addEventListener('click', async e => {
 $('#demoMenuBtn').addEventListener('click', () => { $('#demoMenu').hidden = !$('#demoMenu').hidden; });
 $$('#demoMenu [data-scenario]').forEach(b => b.addEventListener('click', async () => {
   $('#demoMenu').hidden = true;
-  const res = await api(`/api/simulate?scenario=${encodeURIComponent(b.dataset.scenario)}`, { method: 'POST' });
-  toast(`Simulation triggered (${(res.events_created || []).length} new alert(s))`);
-  loadConsole();
+  const scenario = b.dataset.scenario;
+  try {
+    const res = await api(`/api/simulate?scenario=${encodeURIComponent(scenario)}`, { method: 'POST' });
+    if (scenario === 'video_patrol' && res.session_id) {
+      pollVideoSession(res.session_id, 'sample_patrol.mp4');
+      return;
+    }
+    if (res.session_id) state.sessionId = res.session_id;
+    toast(`Simulation updated (${(res.events_created || []).length} new alert(s))`);
+    await refreshAllViews({ focusFrameId: res.frame_id || null });
+  } catch (err) {
+    toast(`Simulation failed: ${err.message}`, 4500);
+  }
 }));
 
 $$('.seg-btn[data-status]').forEach(b => b.addEventListener('click', () => {
@@ -588,13 +599,15 @@ $('#videoFile').addEventListener('change', async e => {
   e.target.value = '';
 });
 
-// Live SSE push
+// Live SSE push (cascades across whichever tab is open)
 if (typeof window.EventSource !== 'undefined') {
   const es = new EventSource('/api/stream');
   es.onmessage = ev => {
     try {
       const m = JSON.parse(ev.data);
-      if (['telemetry', 'alert_updated', 'simulation', 'upload_complete'].includes(m.type)) loadConsole();
+      if (['telemetry', 'alert_updated', 'simulation', 'upload_complete'].includes(m.type)) {
+        refreshAllViews();
+      }
     } catch {}
   };
 }
@@ -602,7 +615,43 @@ if (typeof window.EventSource !== 'undefined') {
 refreshIcons();
 loadConsole();
 
-// Timeline playback controls
+async function refreshAllViews({ focusFrameId = null } = {}) {
+  await loadConsole();
+  if (focusFrameId) {
+    selectHeroFrame(focusFrameId);
+  }
+  if (state.tab === 'alerts') await loadAlertsPage();
+  if (state.tab === 'evidence') await loadEvidence();
+  if (state.tab === 'report') await loadReport();
+}
+
+function pollVideoSession(sessionId, labelText) {
+  const banner = $('#jobBanner');
+  banner.hidden = false;
+  banner.textContent = `Running live YOLO11n detection on "${labelText}"…`;
+  clearInterval(state.pollTimer);
+  state.pollTimer = setInterval(async () => {
+    try {
+      const s = await api(`/api/sessions/${encodeURIComponent(sessionId)}`);
+      if (s.status === 'complete' || s.status === 'failed') {
+        clearInterval(state.pollTimer);
+        banner.hidden = true;
+        if (s.status === 'complete') {
+          state.sessionId = sessionId;
+          state.selectedFrameId = null;
+          state.selectedEventId = null;
+          toast(`YOLO11n indexed ${s.frames} snapshots & ${s.events} alert(s)`);
+          await refreshAllViews();
+        } else {
+          toast(`Video processing failed for ${labelText}`, 4500);
+        }
+      }
+    } catch {
+      clearInterval(state.pollTimer);
+      banner.hidden = true;
+    }
+  }, 1200);
+}
 function stepTimeline(dir) {
   if (!state.frames.length) return;
   const idx = state.frames.findIndex(f => f.id === state.selectedFrameId);
