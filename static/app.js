@@ -3,7 +3,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
 const state = {
   tab: 'console',
-  sessionId: '',
+  sessionId: 'demo-session',
   alertFilter: 'open',
   selectedFrameId: null,
   selectedEventId: null,
@@ -276,12 +276,13 @@ function populateSessions(sessions = []) {
   const menu = $('#sessionMenu');
   const label = $('#sessionLabel');
   if (!menu) return;
+  if (sessions.length && !sessions.some(s => s.id === state.sessionId)) {
+    state.sessionId = sessions[0].id;
+  }
   const current = sessions.find(s => s.id === state.sessionId);
-  if (label) label.textContent = current ? current.name : 'All patrols';
-  const items = [{ id: '', name: 'All patrols', sub: 'Combined feed across all sessions' }]
-    .concat(sessions.map(s => ({ id: s.id, name: s.name, sub: s.source || 'session' })));
-  menu.innerHTML = items.map(s =>
-    `<button type="button" class="menu-item" data-pick-session="${esc(s.id)}"><b>${esc(s.name)}</b><span>${esc(s.sub)}</span></button>`
+  if (label) label.textContent = current ? current.name : 'Select patrol';
+  menu.innerHTML = sessions.map(s =>
+    `<button type="button" class="menu-item" data-pick-session="${esc(s.id)}"><b>${esc(s.name)}</b><span>${esc(s.source === 'uploaded_video' ? 'Real YOLO11n video run' : 'Sample patrol')}</span></button>`
   ).join('');
   syncVideoToggle();
 }
