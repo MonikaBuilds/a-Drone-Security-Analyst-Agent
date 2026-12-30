@@ -852,10 +852,42 @@ $('#tlPlay')?.addEventListener('click', () => {
   }
 });
 
-// Real-time 30 FPS HTML5 video -> Timeline, HUD & Live Alert sync
+function drawOverlayBoxes(overlay, videoEl, details = []) {
+  if (!overlay || !videoEl || !videoEl.videoWidth) return;
+  if (overlay.width !== videoEl.videoWidth) overlay.width = videoEl.videoWidth;
+  if (overlay.height !== videoEl.videoHeight) overlay.height = videoEl.videoHeight;
+  const ctx = overlay.getContext('2d');
+  ctx.clearRect(0, 0, overlay.width, overlay.height);
+  details.forEach(o => {
+    if (!Array.isArray(o.bbox) || o.bbox.length !== 4) return;
+    const [x1, y1, x2, y2] = o.bbox;
+    const color = String(o.label).toLowerCase() === 'person' ? '#ef4444' : '#38bdf8';
+    const w = x2 - x1, h = y2 - y1;
+    const cLen = Math.max(10, Math.min(24, w * 0.22, h * 0.22));
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(2.5, overlay.width / 320);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1 + cLen); ctx.lineTo(x1, y1); ctx.lineTo(x1 + cLen, y1);
+    ctx.moveTo(x2 - cLen, y1); ctx.lineTo(x2, y1); ctx.lineTo(x2, y1 + cLen);
+    ctx.moveTo(x1, y2 - cLen); ctx.lineTo(x1, y2); ctx.lineTo(x1 + cLen, y2);
+    ctx.moveTo(x2 - cLen, y2); ctx.lineTo(x2, y2); ctx.lineTo(x2, y2 - cLen);
+    ctx.stroke();
+    const text = `${o.label.toUpperCase()} ${Math.round((o.confidence || 0.9) * 100)}%`;
+    ctx.font = `600 ${Math.max(11, Math.round(overlay.width / 56))}px "Inter", sans-serif`;
+    const tw = ctx.measureText(text).width + 10;
+    const ty = Math.max(4, y1 - 24);
+    ctx.fillStyle = color;
+    ctx.fillRect(x1, ty, tw, 20);
+    ctx.fillStyle = '#09090b';
+    ctx.fillText(text, x1 + 5, ty + 14);
+  });
+}
+
+// Real-time 30 FPS HTML5 video -> Timeline, HUD, Live BBox Overlay & Live Alert sync
 const _seenLiveAlertIds = new Set();
 $('#heroVideo')?.addEventListener('timeupdate', () => {
   const v = $('#heroVideo');
+  const ov = $('#heroOverlay');
   if (!v || v.style.display === 'none' || !v.duration || !state.frames.length) return;
   const ratio = Math.min(1, Math.max(0, v.currentTime / v.duration));
   const idx = Math.min(state.frames.length - 1, Math.floor(ratio * state.frames.length));
@@ -872,6 +904,20 @@ $('#heroVideo')?.addEventListener('timeupdate', () => {
     ? `${Number(f.latitude).toFixed(5)}°N, ${Number(f.longitude).toFixed(5)}°W`
     : 'NO GPS FIX';
   $('#hudTime').textContent = fmtTime(f.timestamp);
+
+  // Draw live cached YOLO11n bounding boxes right over the 30 FPS video
+  if (ov) {
+    ov.style.display = 'block';
+    const cached = state.frameCache.get(f.id);
+    if (cached?.detail) {
+      drawOverlayBoxes(ov, v, cached.detail.objects_detail || []);
+    } else {
+      api(`/api/frames/${encodeURIComponent(f.id)}`).then(d => {
+        state.frameCache.set(f.id, { ...(state.frameCache.get(f.id) || {}), detail: d });
+        drawOverlayBoxes(ov, v, d.objects_detail || []);
+      }).catch(() => {});
+    }
+  }
 
   $$('.tl-tick').forEach(n => n.classList.toggle('is-active', n.dataset.frameId === f.id));
 
@@ -897,14 +943,29 @@ $('#toggleVideoMode')?.addEventListener('click', () => {
     clearInterval(state.playTimer); state.playTimer = null;
     heroCanvas.style.display = 'none';
     heroVideo.style.display = 'block';
+    const ov = $('#heroOverlay'); if (ov) ov.style.display = 'block';
     heroVideo.play().catch(() => {});
     btn.textContent = '◎ Snapshots';
   } else {
     heroVideo.pause();
     heroVideo.style.display = 'none';
+    const ov = $('#heroOverlay'); if (ov) ov.style.display = 'none';
     heroCanvas.style.display = 'block';
     btn.textContent = '▶ 30 FPS Video';
   }
+});
+
+// Expandable / maximizable Perimeter Map
+$('#toggleMapExpand')?.addEventListener('click', () => {
+  const card = $('#mapCard');
+  const expanded = card.classList.toggle('is-expanded');
+  const btn = $('#toggleMapExpand');
+  btn.innerHTML = expanded
+    ? '<i data-lucide="minimize-2" style="width:13px;height:13px;"></i>'
+    : '<i data-lucide="maximize-2" style="width:13px;height:13px;"></i>';
+  btn.title = expanded ? 'Collapse map' : 'Expand map';
+  refreshIcons();
+  if (map) setTimeout(() => map.invalidateSize(), 120);
 });
 
 // Vibrant Midnight Indigo <-> Light Slate theme switcher
