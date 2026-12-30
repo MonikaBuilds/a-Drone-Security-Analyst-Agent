@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo 2 · Map-First GIS (Verkada / FlytBase)</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Inter, system-ui, sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    .demo-switch { display: flex; align-items: center; gap: 6px; padding: 6px 16px; background: #0f172a; color: #fff; font-size: 11px; flex: none; z-index: 50; }
+    .demo-switch a { color: #94a3b8; text-decoration: none; padding: 4px 10px; border-radius: 5px; font-weight: 500; }
+    .demo-switch a.active { background: #38bdf8; color: #0f172a; font-weight: 600; }
+    .stage { position: relative; flex: 1; }
+    #map { position: absolute; inset: 0; }
+    .glass {
+      position: absolute; z-index: 20;
+      background: rgba(255,255,255,0.88); backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,0.75); border-radius: 14px;
+      box-shadow: 0 12px 32px rgba(15,23,42,0.16);
+    }
+    .top-pill { top: 16px; left: 16px; padding: 8px 14px; display: flex; align-items: center; gap: 14px; font-size: 13px; }
+    .top-pill b { font-weight: 700; color: #0f172a; }
+    .live { color: #059669; font-weight: 600; font-size: 11.5px; display: inline-flex; align-items: center; gap: 5px; }
+    .live i { width: 7px; height: 7px; border-radius: 50%; background: #10b981; }
+    .pip-feed { bottom: 72px; left: 16px; width: 320px; overflow: hidden; }
+    .pip-feed img { width: 100%; height: 185px; object-fit: cover; display: block; }
+    .pip-cap { padding: 9px 12px; display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: #0f172a; }
+    .inbox { top: 16px; right: 16px; width: 300px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .inbox h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; }
+    .card { display: flex; gap: 9px; padding: 8px; border-radius: 9px; background: #fff; border: 1px solid #e2e8f0; align-items: center; }
+    .card img { width: 54px; height: 42px; object-fit: cover; border-radius: 6px; }
+    .card b { display: block; font-size: 12px; color: #0f172a; }
+    .card span { font-size: 10.5px; color: #64748b; }
+    .tl-pill { bottom: 16px; left: 50%; transform: translateX(-50%); padding: 8px 16px; display: flex; align-items: center; gap: 12px; width: min(640px, calc(100% - 32px)); }
+    .track { flex: 1; height: 5px; border-radius: 99px; background: #e2e8f0; position: relative; }
+    .track i { position: absolute; left: 0; top: 0; bottom: 0; width: 62%; border-radius: 99px; background: #2563eb; }
+    .track b { position: absolute; left: 18%; top: -3px; width: 11px; height: 11px; border-radius: 50%; background: #ef4444; border: 2px solid #fff; }
+  </style>
+</head>
+<body>
+  <div class="demo-switch">
+    <span>CONCEPT PREVIEW:</span>
+    <a href="/static/demos/linear-minimal.html">1 · Linear Minimal (Crisp White)</a>
+    <a class="active" href="/static/demos/map-first.html">2 · Map-First GIS (Verkada)</a>
+    <a href="/static/demos/tactical-glass.html">3 · Tactical Glass 50/50 (Skydio)</a>
+    <a href="/" style="margin-left:auto;">← Back to Live App</a>
+  </div>
+  <div class="stage">
+    <div id="map"></div>
+    <div class="glass top-pill">
+      <b>Aegis Command</b>
+      <span class="live"><i></i>Dock A Active</span>
+      <span style="color:#64748b;">North Perimeter · 7 zones</span>
+    </div>
+    <div class="glass pip-feed">
+      <img src="/static/samples/demo-f004.jpg" alt="Live drone optics">
+      <div class="pip-cap"><span>Garage · Person 93%</span><span style="color:#64748b;">36.5m · 4.8m/s</span></div>
+    </div>
+    <div class="glass inbox">
+      <h3>Active Alerts · 2</h3>
+      <div class="card"><img src="/static/samples/demo-f007.jpg"><div><b>After-hours · Night Lot</b><span>High · 05:45 AM</span></div></div>
+      <div class="card"><img src="/static/samples/demo-f003.jpg"><div><b>Repeated Car · Main Gate</b><span>Medium · 07:48 PM</span></div></div>
+    </div>
+    <div class="glass tl-pill">
+      <i data-lucide="play" style="width:16px;height:16px;color:#2563eb;"></i>
+      <div class="track"><b></b><i></i></div>
+      <span style="font-size:11px;font-weight:600;color:#334155;">07:48 PM</span>
+    </div>
+  </div>
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      const map = L.map('map', { zoomControl: false }).setView([37.6752, -122.3921], 16);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+      L.polyline([[37.6745,-122.3925],[37.6754,-122.3917],[37.6757,-122.3921],[37.6752,-122.3929]], { color:'#2563eb', weight:3, dashArray:'6 5' }).addTo(map);
+      L.circleMarker([37.6754,-122.3917], { radius:8, color:'#fff', weight:2, fillColor:'#ef4444', fillOpacity:1 }).addTo(map);
+      L.circleMarker([37.6757,-122.3921], { radius:9, color:'#fff', weight:2.5, fillColor:'#2563eb', fillOpacity:1 }).addTo(map);
+    });
+  </script>
+</body>
+</html>
