@@ -1,3 +1,13 @@
+---
+title: Aegis Drone Security Analyst
+emoji: 🛸
+colorFrom: gray
+colorTo: blue
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # Aegis · Drone Security Analyst (100% Free & Open-Source Stack)
 
 A zero-cost, local-first drone security monitoring prototype built for the FlytBase Agentic AI Engineer assignment. It combines OpenCV video frame sampling, optional local YOLO object detection, pure-Python IoU tracking, nearest-timestamp telemetry alignment, SQLite **FTS5** full-text indexing, explainable security & safety alert rules, optional local **Ollama** LLM synthesis, and a responsive dashboard—with **zero paid APIs or cloud dependencies**.
