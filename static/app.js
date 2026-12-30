@@ -108,7 +108,7 @@ function drawTacticalBox(canvas, imageUrl, details = [], { showLabel = true } = 
 
       if (showLabel) {
         const text = `${o.label.toUpperCase()} ${Math.round((o.confidence || 0.9) * 100)}%`;
-        ctx.font = `700 ${Math.max(11, Math.round(img.naturalWidth / 58))}px "JetBrains Mono", monospace`;
+        ctx.font = `600 ${Math.max(11, Math.round(img.naturalWidth / 58))}px "Inter", -apple-system, sans-serif`;
         const tw = ctx.measureText(text).width + 12;
         const th = 22;
         const ty = Math.max(4, y1 - th - 4);
@@ -161,7 +161,7 @@ function drawTacticalBoxImg(canvas, img, details = [], { showLabel = true } = {}
     ctx.stroke();
     if (showLabel) {
       const text = `${o.label.toUpperCase()} ${Math.round((o.confidence || 0.9) * 100)}%`;
-      ctx.font = `700 ${Math.max(11, Math.round(img.naturalWidth / 58))}px "JetBrains Mono", monospace`;
+      ctx.font = `600 ${Math.max(11, Math.round(img.naturalWidth / 58))}px "Inter", -apple-system, sans-serif`;
       const tw = ctx.measureText(text).width + 12;
       const th = 22;
       const ty = Math.max(4, y1 - th - 4);
