@@ -41,6 +41,13 @@ def is_after_hours(ts: str | None) -> bool:
     return AFTER_HOURS_START <= hour < AFTER_HOURS_END
 
 
+def fmt_ts(ts: str | None) -> str:
+    dt = parse_iso(ts)
+    if not dt:
+        return ts or "unknown time"
+    return dt.strftime("%b %d, %H:%M UTC")
+
+
 def _insert_event_if_new(
     con,
     *,
@@ -130,7 +137,7 @@ def analyze_events(session_id: str) -> list[str]:
                     severity="high",
                     title=f"Person detected after hours{zone_label}",
                     detail=(
-                        f"A person observation was recorded at {item['timestamp']}{zone_label} "
+                        f"A person observation was recorded at {fmt_ts(item['timestamp'])}{zone_label} "
                         f"(within restricted window {AFTER_HOURS_START:02d}:00–{AFTER_HOURS_END:02d}:00 UTC). "
                         "Verify against frame imagery immediately; detection alone does not establish intent."
                     ),
@@ -155,7 +162,7 @@ def analyze_events(session_id: str) -> list[str]:
                     severity="medium",
                     title=f"After-hours {item['label']} activity{zone_label}",
                     detail=(
-                        f"A {item['label']} was observed at {item['timestamp']}{zone_label} "
+                        f"A {item['label']} was observed at {fmt_ts(item['timestamp'])}{zone_label} "
                         f"(within restricted window {AFTER_HOURS_START:02d}:00–{AFTER_HOURS_END:02d}:00 UTC). "
                         "Human review recommended to confirm authorized entry."
                     ),
@@ -218,7 +225,7 @@ def analyze_events(session_id: str) -> list[str]:
                     title=f"Possible {display_label} loitering{zone_label} ({dwell}s)",
                     detail=(
                         f"Track '{track}' ({display_label}) persisted across {len(hits)} frames "
-                        f"for approximately {dwell} seconds ({hits[0]['timestamp']} to {hits[-1]['timestamp']}). "
+                        f"for approximately {dwell}s ({fmt_ts(hits[0]['timestamp'])} → {fmt_ts(hits[-1]['timestamp'])}). "
                         "Verify whether activity is authorized; duration alone does not imply wrongdoing."
                     ),
                     rule=f"Same track present in {LOITERING_MIN_FRAMES}+ frames over {int(LOITERING_MIN_SECONDS)}s+",

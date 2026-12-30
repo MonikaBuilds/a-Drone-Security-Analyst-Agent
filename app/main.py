@@ -61,6 +61,16 @@ def frame_detail(frame_id: str):
         raise HTTPException(404, "Frame not found")
     item["has_image"] = bool(item.get("image_path"))
     item.pop("image_path", None)
+    obj_rows = db.rows("SELECT label, confidence, track_id, attributes FROM objects WHERE frame_id=?", (frame_id,))
+    item["objects_detail"] = [
+        {
+            "label": o["label"],
+            "confidence": round(float(o["confidence"]), 3),
+            "track_id": o["track_id"],
+            "bbox": (json.loads(o["attributes"] or "{}")).get("bbox"),
+        }
+        for o in obj_rows
+    ]
     return item
 
 
@@ -82,23 +92,46 @@ def _all_frames_with_objects():
     )
 
 
-def _all_events():
-    result = db.rows("SELECT * FROM events ORDER BY created_at DESC")
+def _all_events(session_id: str = ""):
+    if session_id:
+        result = db.rows("SELECT * FROM events WHERE session_id=? ORDER BY created_at DESC", (session_id,))
+    else:
+        result = db.rows("SELECT * FROM events ORDER BY created_at DESC")
     for x in result:
         x["frame_ids"] = json.loads(x["frame_ids"])
+        x["status"] = x.get("status") or "open"
     return result
 
 
 @app.get("/api/overview")
-def overview():
+def overview(session_id: str = ""):
     sessions = db.rows("SELECT * FROM sessions ORDER BY started_at DESC")
-    active = sessions[0]["id"] if sessions else None
-    frame_count = db.row("SELECT COUNT(*) n FROM frames")["n"]
-    object_count = db.row("SELECT COUNT(*) n FROM objects")["n"]
-    events_list = _all_events()
-    telemetry_rows = db.rows("SELECT * FROM telemetry ORDER BY timestamp DESC LIMIT 1")
-    labels = db.rows("SELECT label, COUNT(*) count FROM objects GROUP BY label ORDER BY count DESC")
-    summary_data = generate_one_sentence_summary(_all_frames_with_objects(), labels, events_list)
+    active = session_id or (sessions[0]["id"] if sessions else None)
+    if session_id:
+        frame_count = db.row("SELECT COUNT(*) n FROM frames WHERE session_id=?", (session_id,))["n"]
+        object_count = db.row(
+            "SELECT COUNT(*) n FROM objects o JOIN frames f ON f.id=o.frame_id WHERE f.session_id=?",
+            (session_id,),
+        )["n"]
+        telemetry_rows = db.rows("SELECT * FROM telemetry WHERE session_id=? ORDER BY timestamp DESC LIMIT 1", (session_id,))
+        labels = db.rows(
+            "SELECT o.label, COUNT(*) count FROM objects o JOIN frames f ON f.id=o.frame_id "
+            "WHERE f.session_id=? GROUP BY o.label ORDER BY count DESC",
+            (session_id,),
+        )
+        frames_for_summary = db.rows(
+            "SELECT f.*, GROUP_CONCAT(o.label, ', ') objects FROM frames f "
+            "LEFT JOIN objects o ON o.frame_id=f.id WHERE f.session_id=? GROUP BY f.id ORDER BY f.timestamp",
+            (session_id,),
+        )
+    else:
+        frame_count = db.row("SELECT COUNT(*) n FROM frames")["n"]
+        object_count = db.row("SELECT COUNT(*) n FROM objects")["n"]
+        telemetry_rows = db.rows("SELECT * FROM telemetry ORDER BY timestamp DESC LIMIT 1")
+        labels = db.rows("SELECT label, COUNT(*) count FROM objects GROUP BY label ORDER BY count DESC")
+        frames_for_summary = _all_frames_with_objects()
+    events_list = _all_events(session_id)
+    summary_data = generate_one_sentence_summary(frames_for_summary, labels, events_list)
     return {
         "sessions": sessions,
         "active_session": active,
@@ -140,9 +173,12 @@ def _fts_matching_ids(query: str) -> list[str] | None:
 
 
 @app.get("/api/frames")
-def frames(q: str = "", object: str = "", event: str = "", after: str = "", before: str = "", limit: int = 100):
+def frames(q: str = "", object: str = "", event: str = "", after: str = "", before: str = "", session_id: str = "", limit: int = 100):
     sql = "SELECT f.*, GROUP_CONCAT(o.label, ', ') objects FROM frames f LEFT JOIN objects o ON o.frame_id=f.id WHERE 1=1"
     params = []
+    if session_id:
+        sql += " AND f.session_id=?"
+        params.append(session_id)
     if q:
         fts_ids = _fts_matching_ids(q)
         if fts_ids is not None:
@@ -196,14 +232,30 @@ def frames(q: str = "", object: str = "", event: str = "", after: str = "", befo
     return result
 
 
+class EventStatusUpdate(BaseModel):
+    status: str = Field(pattern="^(open|acknowledged|dismissed)$")
+
+
 @app.get("/api/events")
-def events():
-    return _all_events()
+def events(session_id: str = ""):
+    return _all_events(session_id)
+
+
+@app.patch("/api/events/{event_id}")
+def update_event_status(event_id: str, body: EventStatusUpdate):
+    existing = db.row("SELECT id FROM events WHERE id=?", (event_id,))
+    if not existing:
+        raise HTTPException(404, "Event not found")
+    with db.connect() as con:
+        con.execute("UPDATE events SET status=? WHERE id=?", (body.status, event_id))
+    return {"ok": True, "id": event_id, "status": body.status}
 
 
 @app.get("/api/telemetry")
-def telemetry():
-    return db.rows("SELECT * FROM telemetry ORDER BY timestamp DESC LIMIT 50")
+def telemetry(session_id: str = ""):
+    if session_id:
+        return db.rows("SELECT * FROM telemetry WHERE session_id=? ORDER BY timestamp ASC LIMIT 100", (session_id,))
+    return db.rows("SELECT * FROM telemetry ORDER BY timestamp ASC LIMIT 100")
 
 
 @app.post("/api/telemetry")
