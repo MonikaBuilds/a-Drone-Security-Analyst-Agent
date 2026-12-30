@@ -391,7 +391,7 @@ def simulate(
         with db.connect() as con:
             con.execute(
                 "INSERT INTO sessions(id,name,source,started_at,status) VALUES(?,?,?,?,?)",
-                (sid, "Live YOLO video · Car patrol", "uploaded_video", now_iso(), "processing"),
+                (sid, "Live YOLO video · Mixed patrol", "uploaded_video", now_iso(), "processing"),
             )
         background_tasks.add_task(_process_uploaded_video_with_telemetry, target, sid)
         return {"session_id": sid, "scenario": scenario, "status": "processing", "source": "uploaded_video"}
