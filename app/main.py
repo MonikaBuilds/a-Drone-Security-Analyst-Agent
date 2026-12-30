@@ -380,15 +380,28 @@ def simulate(
 ):
     samples_dir = ROOT / "static" / "samples"
 
-    # Real end-to-end YOLO11n video processing on the bundled surveillance clip
+    # Real end-to-end YOLO11n video processing on the bundled surveillance clip (idempotent single session)
     if scenario == "video_patrol":
         src_video = samples_dir / "sample_patrol.mp4"
         if not src_video.is_file():
             raise HTTPException(404, "Bundled sample_patrol.mp4 not found")
-        sid = "live-video-" + uuid.uuid4().hex[:6]
+        sid = "mixed-patrol-yolo"
         target = UPLOAD_DIR / f"{sid}.mp4"
         target.write_bytes(src_video.read_bytes())
         with db.connect() as con:
+            old_fids = [r[0] for r in con.execute("SELECT id FROM frames WHERE session_id=?", (sid,)).fetchall()]
+            if old_fids:
+                ph = ",".join("?" for _ in old_fids)
+                con.execute(f"DELETE FROM objects WHERE frame_id IN ({ph})", old_fids)
+                try:
+                    con.execute(f"DELETE FROM frames_fts WHERE frame_id IN ({ph})", old_fids)
+                except Exception:
+                    pass
+            con.execute("DELETE FROM event_audit WHERE event_id IN (SELECT id FROM events WHERE session_id=?)", (sid,))
+            con.execute("DELETE FROM events WHERE session_id=?", (sid,))
+            con.execute("DELETE FROM telemetry WHERE session_id=?", (sid,))
+            con.execute("DELETE FROM frames WHERE session_id=?", (sid,))
+            con.execute("DELETE FROM sessions WHERE id=?", (sid,))
             con.execute(
                 "INSERT INTO sessions(id,name,source,started_at,status) VALUES(?,?,?,?,?)",
                 (sid, "Mixed Patrol · Person, Car & Bike", "uploaded_video", now_iso(), "processing"),
