@@ -209,8 +209,11 @@ function renderInbox(events = []) {
     const first = (ev.evidence_frames || [])[0];
     const thumb = first ? `/api/frames/${encodeURIComponent(first.frame_id)}/image` : '';
     const sev = ['high', 'medium', 'low'].includes(ev.severity) ? ev.severity : 'medium';
+    const thumbHtml = thumb
+      ? `<img class="inbox-thumb" src="${thumb}" alt="${esc(ev.title)}" onerror="this.style.display='none'">`
+      : `<div class="inbox-thumb" style="display:grid;place-items:center;color:var(--text-3);"><i data-lucide="shield-alert"></i></div>`;
     return `<article class="inbox-card ${ev.id === state.selectedEventId ? 'is-selected' : ''}" data-event-id="${esc(ev.id)}" data-focus-frame="${esc(first?.frame_id || '')}">
-      ${thumb ? `<img class="inbox-thumb" src="${thumb}" alt="${esc(ev.title)}">` : `<div class="inbox-thumb"></div>`}
+      ${thumbHtml}
       <div class="inbox-body">
         <div class="inbox-top">
           <span class="sev sev-${sev}">${sev}</span>
@@ -254,7 +257,7 @@ function renderMap(telemetry = [], events = []) {
   if (!el || typeof window.L === 'undefined') return;
   const pts = telemetry
     .map(t => ({ lat: Number(t.latitude), lon: Number(t.longitude), alt: t.altitude, speed: t.speed }))
-    .filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon));
+    .filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon) && (Math.abs(p.lat) > 0.001 || Math.abs(p.lon) > 0.001));
   const fallback = state.site ? [state.site.lat, state.site.lon] : [37.6745, -122.3925];
   const center = pts.length ? [pts[pts.length - 1].lat, pts[pts.length - 1].lon] : fallback;
 
