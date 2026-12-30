@@ -346,10 +346,10 @@ function renderChart(series = []) {
     },
     options: {
       responsive: true, maintainAspectRatio: false,
-      plugins: { legend: { display: true, position: 'bottom', labels: { color: '#94a3b8', boxWidth: 8, font: { size: 10 } } } },
+      plugins: { legend: { display: true, position: 'bottom', labels: { color: '#64748b', boxWidth: 8, font: { size: 10 } } } },
       scales: {
-        x: { ticks: { color: '#64748b', font: { size: 9 }, maxTicksLimit: 5 }, grid: { color: 'rgba(255,255,255,0.04)' } },
-        yA: { position: 'left', min: 0, suggestedMax: 60, ticks: { color: '#64748b', font: { size: 9 } }, grid: { color: 'rgba(255,255,255,0.05)' } },
+        x: { ticks: { color: '#64748b', font: { size: 9 }, maxTicksLimit: 5 }, grid: { color: 'rgba(100,116,139,0.10)' } },
+        yA: { position: 'left', min: 0, suggestedMax: 60, ticks: { color: '#64748b', font: { size: 9 } }, grid: { color: 'rgba(100,116,139,0.12)' } },
         yS: { position: 'right', min: 0, suggestedMax: 10, ticks: { color: '#64748b', font: { size: 9 } }, grid: { display: false } },
       },
     },
