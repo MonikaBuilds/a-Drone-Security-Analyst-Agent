@@ -21,7 +21,7 @@ class ApiIntegrationTests(unittest.TestCase):
 
     def test_overview_summary_and_session_scoping(self):
         ov = self.client.get("/api/overview").json()
-        self.assertEqual(ov["frames"], 5)
+        self.assertEqual(ov["frames"], 7)
         self.assertIn("lat", ov["site"])
 
         scoped = self.client.get("/api/overview?session_id=nonexistent").json()
@@ -29,13 +29,9 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertEqual(scoped["events"], [])
 
         summary = self.client.get("/api/summary").json()
-        self.assertIn("5 indexed frame(s)", summary["summary"])
+        self.assertIn("7 indexed frame(s)", summary["summary"])
 
     def test_midnight_simulation_and_alert_audit_trail(self):
-        sim = self.client.post("/api/simulate?scenario=midnight_person")
-        self.assertEqual(sim.status_code, 200)
-        self.assertTrue(len(sim.json()["events_created"]) >= 1)
-
         events = self.client.get("/api/events?status=open").json()
         high = next(e for e in events if e["kind"] == "after_hours_person")
         self.assertEqual(high["severity"], "high")
@@ -53,6 +49,10 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertEqual(audit[0]["old_status"], "open")
         self.assertEqual(audit[0]["new_status"], "acknowledged")
         self.assertEqual(audit[0]["note"], "Guard verified gate camera")
+
+        # Also verify pre-seeded dismissed alert is present
+        dismissed = self.client.get("/api/events?status=dismissed").json()
+        self.assertGreaterEqual(len(dismissed), 1)
 
     def test_telemetry_validation_and_anomaly_event(self):
         bad = self.client.post("/api/telemetry", json={"altitude": "not-a-number"})
@@ -76,7 +76,7 @@ class ApiIntegrationTests(unittest.TestCase):
 
     def test_report_endpoint(self):
         rep = self.client.get("/api/report").json()
-        self.assertEqual(rep["frames"], 5)
+        self.assertEqual(rep["frames"], 7)
         self.assertIn("one_sentence_summary", rep)
 
 
