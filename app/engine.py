@@ -266,7 +266,7 @@ def seed_demo():
         ("demo-f001", "Car", 0.94, "track-car-01", "North Lot", 0, 0.00000, 0.00000, 38.0, 4.4, [375, 290, 465, 330], False, "Overhead sweep of North Lot showing active vehicle parking."),
         ("demo-f002", "Vehicle", 0.89, "track-veh-02", "East Access", 6, 0.00045, 0.00030, 35.0, 5.1, [810, 470, 945, 535], False, "East Access perimeter road and industrial fence line."),
         ("demo-f003", "Car", 0.97, "track-car-01", "Main Gate", 12, 0.00090, 0.00080, 34.0, 4.2, [365, 268, 595, 380], False, "White coupe stationary in Main Gate lane during perimeter sweep."),
-        ("demo-f004", "Person", 0.93, "track-person-02", "Garage", 18, 0.00120, 0.00035, 36.5, 4.8, [295, 360, 345, 410], False, "Two individuals observed near parked vehicles in Garage courtyard."),
+        ("demo-f004", "Person", 0.93, "track-person-02", "Garage", 18, 0.00120, 0.00035, 36.5, 4.8, [295, 360, 345, 410], False, "Person observed near parked vehicles in Garage courtyard."),
         ("demo-f005", "Car", 0.92, "track-car-01", "West Deck", 24, 0.00070, -0.00045, 42.0, 6.1, [680, 290, 790, 380], False, "High-altitude sweep of West Deck exit lanes; normal vehicle flow."),
         ("demo-f006", "Van", 0.91, "track-van-03", "South Bay", 30, -0.00020, -0.00025, 39.0, 5.4, [590, 82, 690, 162], False, "White utility van angled across bay; sedan passing center lane."),
         ("demo-f007", "Car", 0.95, "track-car-04", "Night Lot", -825, 0.00018, 0.00014, 32.0, 3.6, [520, 210, 760, 390], True, "After-hours vehicle presence detected under floodlights at 00:15 UTC."),
@@ -300,7 +300,7 @@ def seed_demo():
             )
             db.sync_frame_fts(con, fid)
 
-        # Open high-severity after-hours alert
+        # Open high-severity after-hours vehicle alert (aligned 1:1 with demo-f007 Car)
         ev_high = uuid.uuid4().hex[:8]
         con.execute(
             """INSERT INTO events(
@@ -308,13 +308,13 @@ def seed_demo():
                 created_at,latitude,longitude,incident_id,frame_ids,track_key,status,source
             ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
-                ev_high, "demo-session", "after_hours_person", "high",
-                "After-hours activity at Night Lot",
-                "Unscheduled presence detected at 00:15 UTC under floodlights (restricted window 22:00–06:00 UTC). Immediate review recommended.",
-                "Activity detected during after-hours (22:00–06:00 UTC)", 88,
+                ev_high, "demo-session", "after_hours_vehicle", "high",
+                "After-hours vehicle at Night Lot",
+                "Unscheduled vehicle detected at 00:15 UTC under floodlights (restricted window 22:00–06:00 UTC). Immediate review recommended.",
+                "Vehicle detected during after-hours (22:00–06:00 UTC)", 82,
                 (base + timedelta(minutes=-825)).isoformat(timespec="seconds"),
                 SITE_LAT + 0.00018, SITE_LON + 0.00014, "demo-inc-high",
-                json.dumps(["demo-f007"]), "person:track-car-04", "open", "simulated",
+                json.dumps(["demo-f007"]), "car:track-car-04", "open", "simulated",
             ),
         )
 
@@ -346,8 +346,8 @@ def seed_demo():
             ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 ev_ack, "demo-session", "zone_entry", "medium",
-                "Individuals near Garage courtyard",
-                "Two individuals observed standing beside parked vehicles during daytime sweep.",
+                "Person near Garage courtyard",
+                "Person observed standing beside parked vehicles during daytime sweep.",
                 "Person proximity check in Garage zone", 46,
                 ack_ts, SITE_LAT + 0.00120, SITE_LON + 0.00035, "demo-inc-ack",
                 json.dumps(["demo-f004"]), "person:track-person-02", "acknowledged", ack_ts, "simulated",
