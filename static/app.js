@@ -389,8 +389,8 @@ function renderInbox(events = []) {
     const thumb = first ? `/api/frames/${encodeURIComponent(first.frame_id)}/image` : '';
     const sev = ['high', 'medium', 'low'].includes(ev.severity) ? ev.severity : 'medium';
     const thumbHtml = thumb
-      ? `<img class="inbox-thumb" src="${thumb}" alt="${esc(ev.title)}" onerror="this.style.display='none'">`
-      : `<div class="inbox-thumb" style="display:grid;place-items:center;color:var(--text-3);"><i data-lucide="shield-alert"></i></div>`;
+      ? `<img class="inbox-thumb" src="${thumb}" alt="${esc(ev.title)}" onerror="this.style.display='none';this.closest('.inbox-card')?.classList.add('no-thumb')">`
+      : `<div class="inbox-thumb" style="display:grid;place-items:center;color:var(--ink-3);"><i data-lucide="shield-alert"></i></div>`;
     return `<article class="inbox-card ${ev.id === state.selectedEventId ? 'is-selected' : ''}" data-event-id="${esc(ev.id)}" data-focus-frame="${esc(first?.frame_id || '')}">
       ${thumbHtml}
       <div class="inbox-body">

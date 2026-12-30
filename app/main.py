@@ -188,8 +188,13 @@ def frame_image(frame_id: str):
     item = db.row("SELECT image_path FROM frames WHERE id=?", (frame_id,))
     if not item or not item["image_path"]:
         raise HTTPException(404, "No stored image for this frame.")
-    path = Path(item["image_path"]).resolve()
+    raw = str(item["image_path"])
+    # Cross-platform resolve: Windows DB paths work seamlessly on Linux Render
+    fname = raw.replace("\\", "/").split("/")[-1]
+    path = (UPLOAD_DIR / fname).resolve()
     if UPLOAD_DIR.resolve() not in path.parents or not path.is_file():
+        path = Path(raw).resolve()
+    if not path.is_file():
         raise HTTPException(404, "Frame image unavailable")
     return FileResponse(path, media_type="image/jpeg")
 
