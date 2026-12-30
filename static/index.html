@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <link rel="stylesheet" href="/static/app.css?v=7">
+  <link rel="stylesheet" href="/static/app.css?v=10">
 </head>
 <body>
   <div class="shell">
@@ -25,9 +25,6 @@
       </button>
       <button type="button" class="rail-btn" data-tab="evidence" title="Evidence Library" aria-label="Evidence Library">
         <i data-lucide="film" class="ic-violet"></i>
-      </button>
-      <button type="button" class="rail-btn" data-tab="assistant" title="AI Analyst" aria-label="AI Analyst">
-        <i data-lucide="sparkles" class="ic-amber"></i>
       </button>
       <button type="button" class="rail-btn" data-tab="report" title="Shift Report" aria-label="Shift Report">
         <i data-lucide="file-text" class="ic-emerald"></i>
@@ -206,37 +203,7 @@
         <div id="evidenceGrid" class="evidence-grid"></div>
       </section>
 
-      <!-- 4. AI ASSISTANT -->
-      <section id="view-assistant" class="view">
-        <div class="page-head">
-          <div>
-            <h1>AI Security Analyst</h1>
-            <p>Evidence-grounded Q&amp;A with inspectable tool-call reasoning traces.</p>
-          </div>
-        </div>
-        <div class="panel assistant-box">
-          <div id="chatStream" class="chat-stream">
-            <div class="chat-msg assistant">
-              <strong>Aegis Analyst</strong>
-              Ask about objects spotted, after-hours alerts, telemetry anomalies, or request a one-sentence shift summary.
-            </div>
-          </div>
-          <div class="chat-compose-bar">
-            <div class="chip-row">
-              <button type="button" class="btn btn-sm" data-prompt="What objects were in the video?"><i data-lucide="scan-search" class="ic-cyan"></i> Objects seen</button>
-              <button type="button" class="btn btn-sm" data-prompt="Give me a one-sentence summary"><i data-lucide="sparkles" class="ic-amber"></i> One-sentence summary</button>
-              <button type="button" class="btn btn-sm" data-prompt="What happened at midnight?"><i data-lucide="moon" class="ic-rose"></i> After-hours activity</button>
-              <button type="button" class="btn btn-sm" data-prompt="Any telemetry anomalies?"><i data-lucide="activity" class="ic-emerald"></i> Telemetry status</button>
-            </div>
-            <form id="chatForm" style="display:flex;gap:8px;">
-              <input id="chatInput" type="text" class="input" style="flex:1;" placeholder="Ask about the selected patrol…">
-              <button type="submit" class="btn btn-primary"><i data-lucide="send"></i> Send</button>
-            </form>
-          </div>
-        </div>
-      </section>
-
-      <!-- 5. SHIFT REPORT -->
+      <!-- 4. SHIFT REPORT -->
       <section id="view-report" class="view">
         <div class="page-head no-print">
           <div>
@@ -249,6 +216,36 @@
       </section>
     </div>
   </div>
+
+  <!-- Floating AI Security Analyst Chat Bubble & Drawer -->
+  <button type="button" id="chatFab" class="chat-fab" aria-label="Open AI Security Analyst" title="Ask Aegis AI Analyst">
+    <i data-lucide="sparkles"></i>
+    <span>Ask AI</span>
+  </button>
+  <aside id="chatDrawer" class="chat-drawer" hidden aria-label="AI Security Analyst chat">
+    <div class="chat-drawer-head">
+      <span class="panel-head-title"><i data-lucide="sparkles" class="ic-amber"></i> Aegis AI Analyst</span>
+      <button type="button" id="closeChatDrawer" class="icon-btn" aria-label="Close chat"><i data-lucide="x" class="ic-rose"></i></button>
+    </div>
+    <div id="chatStream" class="chat-stream">
+      <div class="chat-msg assistant">
+        <strong>Aegis Analyst</strong>
+        Ask about objects spotted, after-hours alerts, telemetry anomalies, or request a one-sentence summary of the active patrol.
+      </div>
+    </div>
+    <div class="chat-compose-bar">
+      <div class="chip-row">
+        <button type="button" class="btn btn-sm" data-prompt="What objects were in the video?">Objects seen</button>
+        <button type="button" class="btn btn-sm" data-prompt="Give me a one-sentence summary">Summary</button>
+        <button type="button" class="btn btn-sm" data-prompt="What happened at midnight?">After-hours</button>
+        <button type="button" class="btn btn-sm" data-prompt="Any telemetry anomalies?">Telemetry</button>
+      </div>
+      <form id="chatForm" style="display:flex;gap:8px;">
+        <input id="chatInput" type="text" class="input" style="flex:1;" placeholder="Ask about this patrol…">
+        <button type="submit" class="btn btn-primary"><i data-lucide="send"></i></button>
+      </form>
+    </div>
+  </aside>
 
   <dialog id="frameModal" class="modal">
     <div class="modal-head">
@@ -263,6 +260,6 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" crossorigin="" defer></script>
-  <script src="/static/app.js?v=9" defer></script>
+  <script src="/static/app.js?v=10" defer></script>
 </body>
 </html>

@@ -436,9 +436,11 @@ function renderMap(telemetry = [], events = []) {
     bounds.push([lat, lon]);
   });
 
-  if (bounds.length > 1 && state.lastMapSession !== state.sessionId) {
+  if (bounds.length > 1) {
     state.lastMapSession = state.sessionId;
     map.fitBounds(bounds, { padding: [26, 26], maxZoom: 17 });
+  } else {
+    map.setView(center, 16);
   }
 }
 
@@ -694,6 +696,16 @@ $('#searchInput').addEventListener('input', () => { clearTimeout(searchTimer); s
 ['#objectFilter', '#eventFilter'].forEach(s => $(s).addEventListener('change', loadEvidence));
 $('#clearFilters').addEventListener('click', () => { $('#searchInput').value = ''; $('#objectFilter').value = ''; $('#eventFilter').value = ''; loadEvidence(); });
 $('#chatForm').addEventListener('submit', e => { e.preventDefault(); sendChat($('#chatInput').value); });
+$('#chatFab')?.addEventListener('click', () => {
+  $('#chatDrawer').hidden = false;
+  $('#chatFab').hidden = true;
+  refreshIcons();
+  $('#chatInput')?.focus();
+});
+$('#closeChatDrawer')?.addEventListener('click', () => {
+  $('#chatDrawer').hidden = true;
+  $('#chatFab').hidden = false;
+});
 
 $('#videoFile').addEventListener('change', async e => {
   const file = e.target.files?.[0];
