@@ -191,12 +191,16 @@ async function loadConsole() {
 }
 
 function populateSessions(sessions = []) {
-  const el = $('#sessionSelect');
-  const html = ['<option value="">All patrols</option>']
-    .concat(sessions.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`))
-    .join('');
-  if (el.innerHTML !== html) el.innerHTML = html;
-  el.value = state.sessionId;
+  const menu = $('#sessionMenu');
+  const label = $('#sessionLabel');
+  if (!menu) return;
+  const current = sessions.find(s => s.id === state.sessionId);
+  if (label) label.textContent = current ? current.name : 'All patrols';
+  const items = [{ id: '', name: 'All patrols', sub: 'Combined feed across all sessions' }]
+    .concat(sessions.map(s => ({ id: s.id, name: s.name, sub: s.source || 'session' })));
+  menu.innerHTML = items.map(s =>
+    `<button type="button" class="menu-item" data-pick-session="${esc(s.id)}"><b>${esc(s.name)}</b><span>${esc(s.sub)}</span></button>`
+  ).join('');
 }
 
 function renderInbox(events = []) {
@@ -490,7 +494,12 @@ async function loadReport() {
 // Event delegation
 $$('.rail-btn[data-tab]').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 $('#refreshBtn').addEventListener('click', () => { loadConsole(); toast('Console refreshed'); });
-$('#sessionSelect').addEventListener('change', e => { state.sessionId = e.target.value; state.selectedFrameId = null; loadConsole(); });
+$('#sessionMenuBtn')?.addEventListener('click', () => {
+  $('#demoMenu').hidden = true;
+  const m = $('#sessionMenu');
+  m.hidden = !m.hidden;
+  $('#sessionMenuBtn').setAttribute('aria-expanded', String(!m.hidden));
+});
 $('#printReport').addEventListener('click', () => window.print());
 $('#closeModal').addEventListener('click', () => $('#frameModal').close());
 $('#frameModal').addEventListener('click', e => { if (e.target === $('#frameModal')) $('#frameModal').close(); });
@@ -522,7 +531,21 @@ document.addEventListener('click', async e => {
   const promptBtn = e.target.closest('[data-prompt]');
   if (promptBtn) { sendChat(promptBtn.dataset.prompt); return; }
 
-  if (!e.target.closest('.menu-wrap')) $('#demoMenu').hidden = true;
+  const pickSession = e.target.closest('[data-pick-session]');
+  if (pickSession) {
+    state.sessionId = pickSession.dataset.pickSession;
+    state.selectedFrameId = null;
+    $('#sessionMenu').hidden = true;
+    $('#sessionMenuBtn')?.setAttribute('aria-expanded', 'false');
+    loadConsole();
+    return;
+  }
+
+  if (!e.target.closest('.menu-wrap')) {
+    $('#demoMenu').hidden = true;
+    const sm = $('#sessionMenu');
+    if (sm) sm.hidden = true;
+  }
 });
 
 $('#demoMenuBtn').addEventListener('click', () => { $('#demoMenu').hidden = !$('#demoMenu').hidden; });
