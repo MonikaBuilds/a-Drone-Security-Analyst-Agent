@@ -88,10 +88,14 @@
         <div class="console-grid">
           <div class="console-left">
             <div class="hero-feed">
+              <video id="heroVideo" playsinline muted loop preload="auto" style="width:100%;height:100%;object-fit:cover;display:none;"></video>
               <canvas id="heroCanvas" aria-label="Selected drone optical frame with detection overlay"></canvas>
               <div class="hud-top">
                 <span class="hud-chip"><span class="rec-dot"></span><span id="hudFeedLabel">OPTICAL · MAIN GATE</span></span>
-                <span class="hud-chip" id="hudTelemetry">ALT 34m · SPD 4.2m/s</span>
+                <div style="display:flex;gap:6px;pointer-events:auto;">
+                  <button type="button" id="toggleVideoMode" class="hud-chip" style="cursor:pointer;display:none;">▶ 30 FPS Video</button>
+                  <span class="hud-chip" id="hudTelemetry">ALT 34m · SPD 4.2m/s</span>
+                </div>
               </div>
               <div class="hud-bottom">
                 <span class="hud-chip" id="hudCoords">37.67540°N, -122.39170°W</span>
@@ -259,6 +263,6 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" crossorigin="" defer></script>
-  <script src="/static/app.js?v=8" defer></script>
+  <script src="/static/app.js?v=9" defer></script>
 </body>
 </html>

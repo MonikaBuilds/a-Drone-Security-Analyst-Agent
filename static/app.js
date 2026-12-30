@@ -272,6 +272,7 @@ async function loadConsole() {
 }
 
 function populateSessions(sessions = []) {
+  state.sessions = sessions;
   const menu = $('#sessionMenu');
   const label = $('#sessionLabel');
   if (!menu) return;
@@ -282,6 +283,29 @@ function populateSessions(sessions = []) {
   menu.innerHTML = items.map(s =>
     `<button type="button" class="menu-item" data-pick-session="${esc(s.id)}"><b>${esc(s.name)}</b><span>${esc(s.sub)}</span></button>`
   ).join('');
+  syncVideoToggle();
+}
+
+function syncVideoToggle() {
+  const s = (state.sessions || []).find(x => x.id === state.sessionId);
+  const toggleBtn = $('#toggleVideoMode');
+  const heroVideo = $('#heroVideo');
+  const heroCanvas = $('#heroCanvas');
+  if (!toggleBtn || !heroVideo || !heroCanvas) return;
+  if (s && s.source === 'uploaded_video') {
+    toggleBtn.style.display = 'inline-flex';
+    const src = `/api/sessions/${encodeURIComponent(s.id)}/video`;
+    if (heroVideo.dataset.src !== src) {
+      heroVideo.dataset.src = src;
+      heroVideo.src = src;
+    }
+  } else {
+    toggleBtn.style.display = 'none';
+    heroVideo.pause();
+    heroVideo.style.display = 'none';
+    heroCanvas.style.display = 'block';
+    toggleBtn.textContent = '▶ 30 FPS Video';
+  }
 }
 
 function renderInbox(events = []) {
@@ -758,6 +782,32 @@ $('#tlPrev')?.addEventListener('click', () => stepTimeline(-1));
 $('#tlNext')?.addEventListener('click', () => stepTimeline(1));
 $('#tlPlay')?.addEventListener('click', () => {
   const btn = $('#tlPlay');
+  const heroVideo = $('#heroVideo');
+  const heroCanvas = $('#heroCanvas');
+  if (heroVideo && heroVideo.dataset.src && state.sessions?.find(x => x.id === state.sessionId)?.source === 'uploaded_video') {
+    if (heroVideo.style.display === 'none') {
+      heroCanvas.style.display = 'none';
+      heroVideo.style.display = 'block';
+      heroVideo.play().catch(() => {});
+      btn.classList.add('is-playing');
+      btn.innerHTML = '<i data-lucide="pause"></i>';
+      $('#toggleVideoMode').textContent = '◎ Snapshots';
+      refreshIcons();
+      return;
+    }
+    if (!heroVideo.paused) {
+      heroVideo.pause();
+      btn.classList.remove('is-playing');
+      btn.innerHTML = '<i data-lucide="play" class="ic-emerald"></i>';
+      refreshIcons();
+      return;
+    }
+    heroVideo.play().catch(() => {});
+    btn.classList.add('is-playing');
+    btn.innerHTML = '<i data-lucide="pause"></i>';
+    refreshIcons();
+    return;
+  }
   if (state.playTimer) {
     clearInterval(state.playTimer);
     state.playTimer = null;
@@ -769,6 +819,25 @@ $('#tlPlay')?.addEventListener('click', () => {
     btn.innerHTML = '<i data-lucide="pause"></i>';
     refreshIcons();
     state.playTimer = setInterval(() => stepTimeline(1), 350);
+  }
+});
+
+// Toggle native 30 FPS MP4 vs YOLO-annotated Snapshot Canvas
+$('#toggleVideoMode')?.addEventListener('click', () => {
+  const heroVideo = $('#heroVideo');
+  const heroCanvas = $('#heroCanvas');
+  const btn = $('#toggleVideoMode');
+  if (heroVideo.style.display === 'none') {
+    clearInterval(state.playTimer); state.playTimer = null;
+    heroCanvas.style.display = 'none';
+    heroVideo.style.display = 'block';
+    heroVideo.play().catch(() => {});
+    btn.textContent = '◎ Snapshots';
+  } else {
+    heroVideo.pause();
+    heroVideo.style.display = 'none';
+    heroCanvas.style.display = 'block';
+    btn.textContent = '▶ 30 FPS Video';
   }
 });
 

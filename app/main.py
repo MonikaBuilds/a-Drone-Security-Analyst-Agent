@@ -145,7 +145,18 @@ def session_detail(session_id: str):
         raise HTTPException(404, "Session not found")
     frame_count = db.row("SELECT COUNT(*) n FROM frames WHERE session_id=?", (session_id,))["n"]
     event_count = db.row("SELECT COUNT(*) n FROM events WHERE session_id=?", (session_id,))["n"]
-    return {**item, "frames": frame_count, "events": event_count}
+    has_video = any((UPLOAD_DIR / f"{session_id}{ext}").is_file() for ext in (".mp4", ".mov", ".avi", ".mkv", ".webm", ".m4v"))
+    return {**item, "frames": frame_count, "events": event_count, "has_video": has_video}
+
+
+@app.get("/api/sessions/{session_id}/video")
+def session_video(session_id: str):
+    for ext in (".mp4", ".webm", ".mov", ".m4v", ".avi", ".mkv"):
+        p = (UPLOAD_DIR / f"{session_id}{ext}").resolve()
+        if UPLOAD_DIR.resolve() in p.parents and p.is_file():
+            media = "video/mp4" if ext in (".mp4", ".m4v") else "video/webm" if ext == ".webm" else "application/octet-stream"
+            return FileResponse(p, media_type=media)
+    raise HTTPException(404, "No video file stored for this session")
 
 
 @app.get("/api/frames/{frame_id}")
