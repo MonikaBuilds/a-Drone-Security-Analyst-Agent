@@ -893,9 +893,9 @@ function drawOverlayBoxes(overlay, videoEl, details = []) {
   });
 }
 
-// Real-time 30 FPS HTML5 video -> Timeline, HUD, Live BBox Overlay & Live Alert sync
-const _seenLiveAlertIds = new Set();
-$('#heroVideo')?.addEventListener('timeupdate', () => {
+// Smooth 60 FPS overlay sync using requestAnimationFrame while video plays
+let _rafId = null;
+function syncVideoOverlay() {
   const v = $('#heroVideo');
   const ov = $('#heroOverlay');
   if (!v || v.style.display === 'none' || !v.duration || !state.frames.length) return;
@@ -909,10 +909,8 @@ $('#heroVideo')?.addEventListener('timeupdate', () => {
     if (d < bestDelta) { bestDelta = d; idx = i; }
   }
   const f = state.frames[idx];
-  const pct = ratio * 100;
   const prog = $('#tlProgress');
-  if (prog) prog.style.width = `${pct}%`;
-
+  if (prog) prog.style.width = `${ratio * 100}%`;
   if ($('#tlCounter')) $('#tlCounter').textContent = `${idx + 1} / ${state.frames.length} · ${f.zone || 'Zone'}`;
   if ($('#tlActiveTitle')) $('#tlActiveTitle').textContent = `${fmtTime(f.timestamp, false)} · ${f.objects || 'Scanning…'}`;
   $('#hudFeedLabel').textContent = `LIVE 30 FPS · ${(f.zone || 'NORTH ACCESS').toUpperCase()}${f.objects ? ' · ' + f.objects.toUpperCase() : ''}`;
@@ -921,8 +919,6 @@ $('#heroVideo')?.addEventListener('timeupdate', () => {
     ? `${Number(f.latitude).toFixed(5)}°N, ${Number(f.longitude).toFixed(5)}°W`
     : 'NO GPS FIX';
   $('#hudTime').textContent = fmtTime(f.timestamp);
-
-  // Draw live cached YOLO11n bounding boxes right over the 30 FPS video
   if (ov) {
     ov.style.display = 'block';
     const cached = state.frameCache.get(f.id);
@@ -931,14 +927,11 @@ $('#heroVideo')?.addEventListener('timeupdate', () => {
     } else {
       api(`/api/frames/${encodeURIComponent(f.id)}`).then(d => {
         state.frameCache.set(f.id, { ...(state.frameCache.get(f.id) || {}), detail: d });
-        drawOverlayBoxes(ov, v, d.objects_detail || []);
       }).catch(() => {});
     }
   }
-
+  preloadNeighbors(idx);
   $$('.tl-tick').forEach(n => n.classList.toggle('is-active', n.dataset.frameId === f.id));
-
-  // Trigger live alert highlight & toast as the playhead crosses an alert frame
   const hitEv = (state.events || []).find(e => e.status === 'open' && (e.frame_ids || []).includes(f.id));
   if (hitEv) {
     state.selectedEventId = hitEv.id;
@@ -948,7 +941,19 @@ $('#heroVideo')?.addEventListener('timeupdate', () => {
       toast(`LIVE ALERT · ${hitEv.title}`, 3500);
     }
   }
-});
+}
+function _videoLoop() {
+  const v = $('#heroVideo');
+  if (v && !v.paused && !v.ended && v.style.display !== 'none') {
+    syncVideoOverlay();
+    _rafId = requestAnimationFrame(_videoLoop);
+  } else {
+    _rafId = null;
+  }
+}
+const _seenLiveAlertIds = new Set();
+$('#heroVideo')?.addEventListener('play', () => { if (!_rafId) _rafId = requestAnimationFrame(_videoLoop); });
+$('#heroVideo')?.addEventListener('seeked', syncVideoOverlay);
 $('#heroVideo')?.addEventListener('ended', () => _seenLiveAlertIds.clear());
 
 // Toggle native 30 FPS MP4 vs YOLO-annotated Snapshot Canvas
