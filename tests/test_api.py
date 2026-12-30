@@ -33,7 +33,7 @@ class ApiIntegrationTests(unittest.TestCase):
 
     def test_midnight_simulation_and_alert_audit_trail(self):
         events = self.client.get("/api/events?status=open").json()
-        high = next(e for e in events if e["kind"] == "after_hours_person")
+        high = next(e for e in events if e["kind"] == "after_hours_vehicle")
         self.assertEqual(high["severity"], "high")
         self.assertTrue(len(high["evidence_frames"]) >= 1)
         self.assertEqual(high["evidence_frames"][0]["zone"], "Night Lot")
