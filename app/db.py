@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS events(
     frame_ids TEXT NOT NULL DEFAULT '[]',
     track_key TEXT,
     status TEXT NOT NULL DEFAULT 'open',
+    updated_at TEXT,
     source TEXT NOT NULL,
     FOREIGN KEY(session_id) REFERENCES sessions(id)
 );
@@ -120,6 +121,8 @@ def init_db():
             con.execute("ALTER TABLE events ADD COLUMN track_key TEXT")
         if "status" not in event_cols:
             con.execute("ALTER TABLE events ADD COLUMN status TEXT NOT NULL DEFAULT 'open'")
+        if "updated_at" not in event_cols:
+            con.execute("ALTER TABLE events ADD COLUMN updated_at TEXT")
         try:
             con.executescript(FTS_SCHEMA)
         except sqlite3.OperationalError:

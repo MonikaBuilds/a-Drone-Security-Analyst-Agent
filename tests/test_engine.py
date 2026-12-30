@@ -40,7 +40,7 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(db.row("SELECT COUNT(*) n FROM frames")["n"], 5)
         event = db.row("SELECT * FROM events WHERE session_id='demo-session' AND kind='repeated_sighting'")
         self.assertEqual(event["source"], "simulated")
-        self.assertIn("no intent is inferred", event["detail"])
+        self.assertIn("Review frames to confirm authorized access", event["detail"])
         # Re-running analyze_events should NOT duplicate the seeded car repeated_sighting event
         created = analyze_events("demo-session")
         repeated = db.rows("SELECT * FROM events WHERE session_id='demo-session' AND kind='repeated_sighting'")

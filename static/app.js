@@ -1,235 +1,221 @@
-const $ = (selector, root = document) => root.querySelector(selector);
-const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
-let activeFilter = '';
-let activeSession = '';
-let searchTimer;
-let toastTimer;
+const state = {
+  tab: 'overview',
+  sessionId: '',
+  alertStatus: 'open',
+  site: null,
+  pollTimer: null,
+};
 
-let leafletMap = null;
-let leafletLayer = null;
+let map = null;
+let mapLayer = null;
 let telemetryChart = null;
+let searchTimer = null;
+let toastTimer = null;
 
 function esc(value = '') {
-  return String(value).replace(/[&<>"']/g, char => (
-    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]
+  return String(value).replace(/[&<>"']/g, c => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
   ));
 }
 
-function formattedTime(value, includeDate = true) {
+function fmtTime(value, withDate = true) {
   if (!value) return '—';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString([], includeDate
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return value;
+  return d.toLocaleString([], withDate
     ? { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }
     : { hour: '2-digit', minute: '2-digit' });
 }
 
-function safeJsonArray(value) {
-  if (Array.isArray(value)) return value;
-  try {
-    const parsed = JSON.parse(value || '[]');
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function toast(message) {
-  const node = $('#toast');
-  node.textContent = message;
-  node.classList.add('show');
+function toast(msg, duration = 3000) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => node.classList.remove('show'), 2800);
+  toastTimer = setTimeout(() => el.classList.remove('show'), duration);
 }
 
-function setButtonBusy(button, busy, busyText = 'Working…') {
-  if (busy) {
-    button.dataset.originalText = button.innerHTML;
-    button.innerHTML = `<span class="spinner" aria-hidden="true"></span>${esc(busyText)}`;
-    button.disabled = true;
-    button.setAttribute('aria-busy', 'true');
-  } else {
-    button.innerHTML = button.dataset.originalText || button.innerHTML;
-    button.disabled = false;
-    button.removeAttribute('aria-busy');
-  }
-}
-
-async function getJson(url, options = {}) {
-  const response = await fetch(url, options);
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.detail || `Request failed (${response.status})`);
+async function api(url, opts = {}) {
+  const res = await fetch(url, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || `Request failed (${res.status})`);
   return data;
 }
 
-async function loadDashboard() {
-  const refresh = $('#refresh');
-  refresh.disabled = true;
+function switchTab(tabName) {
+  state.tab = tabName;
+  $$('.nav-tab').forEach(btn => {
+    const active = btn.dataset.tab === tabName;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+  $$('.view').forEach(view => {
+    view.classList.toggle('is-active', view.id === `view-${tabName}`);
+  });
+  if (tabName === 'overview' && map) {
+    setTimeout(() => map.invalidateSize(), 60);
+  }
+  if (tabName === 'alerts') loadAlerts();
+  if (tabName === 'evidence') loadFrames();
+  if (tabName === 'report') loadReport();
+}
+
+function qsSession(extra = {}) {
+  const p = new URLSearchParams();
+  if (state.sessionId) p.set('session_id', state.sessionId);
+  Object.entries(extra).forEach(([k, v]) => {
+    if (v !== '' && v != null) p.set(k, String(v));
+  });
+  const str = p.toString();
+  return str ? `?${str}` : '';
+}
+
+async function loadOverview() {
   try {
-    const qs = activeSession ? `?session_id=${encodeURIComponent(activeSession)}` : '';
-    const [data, telSeries] = await Promise.all([
-      getJson(`/api/overview${qs}`),
-      getJson(`/api/telemetry${qs}`),
+    const [ov, tel] = await Promise.all([
+      api(`/api/overview${qsSession()}`),
+      api(`/api/telemetry${qsSession()}`),
     ]);
-    populateSessionSelect(data.sessions || []);
-    const openCount = (data.events || []).filter(e => (e.status || 'open') === 'open').length;
-    $('#mFrames').textContent = data.frames;
-    $('#mObjects').textContent = data.objects;
-    $('#mEvents').textContent = openCount;
-    $('#frameNav').textContent = data.frames;
-    $('#eventNav').textContent = openCount;
-    $('#contextCount').textContent = `${data.frames} indexed frames`;
-    renderDetector(data.detector);
-    renderSummary(data.summary, data.assistant);
-    renderTelemetry(data.telemetry);
-    renderMap(telSeries, data.events || []);
-    renderTelemetryChart(telSeries);
-    renderEvents(data.events || []);
-    renderObjectBreakdown(data.labels || []);
-    await loadFrames();
-  } catch (error) {
-    toast(`Dashboard refresh failed: ${error.message}`);
-  } finally {
-    refresh.disabled = false;
+    state.site = ov.site || null;
+    populateSessions(ov.sessions || []);
+
+    $('#siteTitle').textContent = ov.site?.name || 'Property overview';
+    $('#shiftSummary').textContent = ov.summary || 'No patrol observations recorded yet.';
+
+    // Honest, calm visual AI badge (no alarming red/amber error wall)
+    const det = ov.detector || {};
+    const liveAi = Boolean(det.available && det.mode === 'yolo');
+    $('#visionDot').classList.toggle('demo', !liveAi);
+    $('#visionLabel').textContent = liveAi
+      ? `Detection: ${(det.model || 'YOLO').toUpperCase()} (${det.device || 'CPU'})`
+      : 'Detection: Sample / metadata mode';
+
+    $('#assistantModeChip').textContent = ov.assistant?.available
+      ? `Local LLM: ${ov.assistant.model}`
+      : 'Grounded local mode';
+
+    // KPIs
+    $('#kpiOpen').textContent = ov.open_events;
+    $('#kpiOpen').classList.toggle('is-alert', ov.open_events > 0);
+    $('#kpiOpenMeta').textContent = ov.open_events === 0 ? 'All clear' : 'Awaiting operator review';
+    $('#kpiFrames').textContent = ov.frames;
+    $('#kpiObjects').textContent = ov.objects;
+
+    const badgeAlerts = $('#badgeAlerts');
+    badgeAlerts.textContent = ov.open_events;
+    badgeAlerts.classList.toggle('has-alert', ov.open_events > 0);
+    $('#badgeFrames').textContent = ov.frames;
+
+    const t = ov.telemetry;
+    if (t) {
+      $('#kpiDrone').textContent = t.status ? t.status.charAt(0).toUpperCase() + t.status.slice(1) : 'Active';
+      const hasGps = Number.isFinite(Number(t.latitude)) && Number.isFinite(Number(t.longitude));
+      $('#kpiTelemetry').textContent = hasGps ? `Updated ${fmtTime(t.timestamp, false)}` : 'GPS signal unavailable';
+      $('#mapCoord').textContent = hasGps ? `${Number(t.latitude).toFixed(5)}°, ${Number(t.longitude).toFixed(5)}°` : 'No GPS fix';
+      $('#flightMetrics').textContent = `Altitude ${t.altitude ?? '—'} m · Speed ${t.speed ?? '—'} m/s`;
+    } else {
+      $('#kpiDrone').textContent = 'Standby';
+      $('#kpiTelemetry').textContent = 'No telemetry yet';
+      $('#mapCoord').textContent = 'No GPS fix';
+      $('#flightMetrics').textContent = 'Altitude — · Speed —';
+    }
+
+    renderMap(tel, ov.events || []);
+    renderChart(tel);
+
+    const openEvents = (ov.events || []).filter(e => e.status === 'open').slice(0, 3);
+    renderAlertContainer($('#overviewAlerts'), openEvents, 'No open alerts — all clear.');
+    renderObjectMix(ov.labels || []);
+  } catch (err) {
+    toast(`Could not load overview: ${err.message}`, 4500);
   }
 }
 
-function populateSessionSelect(sessions = []) {
+function populateSessions(sessions = []) {
   const select = $('#sessionSelect');
-  if (!select) return;
-  const current = activeSession;
-  const options = ['<option value="">All sessions</option>'].concat(
-    sessions.map(s => `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.source)})</option>`)
-  );
-  select.innerHTML = options.join('');
-  select.value = current;
+  const html = ['<option value="">All patrols</option>']
+    .concat(sessions.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`))
+    .join('');
+  if (select.innerHTML !== html) select.innerHTML = html;
+  select.value = state.sessionId;
 }
 
-function renderDetector(detector = {}) {
-  const strip = $('#modelStrip');
-  const configured = Boolean(detector.available && detector.mode === 'yolo');
-  const modelName = detector.model ? String(detector.model).replace(/^yolo/i, 'YOLO') : 'YOLO';
-  strip.classList.toggle('is-unavailable', !configured);
-  $('#detectorTitle').textContent = configured ? `${modelName} object detection ready` : 'YOLO model not configured';
-  $('#detectorMessage').textContent = detector.message || 'Video frames are indexed without claiming object detections.';
-  $('#modelChip').textContent = configured ? `${modelName} · ${detector.device || 'READY'}` : 'NO MODEL';
-}
-
-function renderSummary(summaryText = '', assistant = {}) {
-  const node = $('#oneSentenceSummary');
-  if (node) node.textContent = summaryText || 'No indexed observations yet.';
-  const chip = $('#assistantChip');
-  if (chip) chip.textContent = assistant.available ? `OLLAMA · ${assistant.model || 'LOCAL'}` : 'FREE · LOCAL';
-}
-
-function renderTelemetry(item) {
-  if (!item) {
-    $('#mDrone').textContent = 'Standby';
-    $('#mCoords').textContent = 'No telemetry received';
-    $('#mapCoord').textContent = 'Waiting for GPS position';
-    $('#feedState').textContent = 'AWAITING TELEMETRY';
-    $('#altitude').innerHTML = '— <small>m</small>';
-    $('#speed').innerHTML = '— <small>m/s</small>';
-    $('#flightStatus').textContent = 'Standby';
-    $('#telemetrySource').textContent = '—';
-    return;
-  }
-  const lat = Number(item.latitude);
-  const lon = Number(item.longitude);
-  const hasGps = Number.isFinite(lat) && Number.isFinite(lon);
-  const status = item.status || 'Unknown';
-  $('#mDrone').textContent = status;
-  $('#mCoords').textContent = hasGps ? `${lat.toFixed(4)}, ${lon.toFixed(4)}` : 'GPS unavailable';
-  $('#mapCoord').textContent = hasGps ? `${lat.toFixed(5)}°, ${lon.toFixed(5)}°` : 'GPS position unavailable';
-  $('#feedState').textContent = status.toUpperCase();
-  $('#altitude').innerHTML = `${item.altitude ?? '—'} <small>m</small>`;
-  $('#speed').innerHTML = `${item.speed ?? '—'} <small>m/s</small>`;
-  $('#flightStatus').textContent = status;
-  $('#telemetrySource').textContent = item.source || '—';
-}
-
-function renderMap(telemetrySeries = [], events = []) {
-  const mapEl = $('#liveMap');
-  if (!mapEl) return;
-  if (typeof window.L === 'undefined') {
-    mapEl.innerHTML = '<div class="event-empty" style="padding:24px;text-align:center;">Map library unavailable offline. GPS coordinates are displayed below.</div>';
-    return;
-  }
-  const pts = telemetrySeries
-    .map(t => ({ lat: Number(t.latitude), lon: Number(t.longitude), ts: t.timestamp, alt: t.altitude, speed: t.speed }))
+function renderMap(telemetry = [], events = []) {
+  const el = $('#liveMap');
+  if (!el || typeof window.L === 'undefined') return;
+  const pts = telemetry
+    .map(t => ({ lat: Number(t.latitude), lon: Number(t.longitude), alt: t.altitude, speed: t.speed, ts: t.timestamp }))
     .filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon));
 
-  const fallbackCenter = [37.4220, -122.0841];
-  const center = pts.length ? [pts[pts.length - 1].lat, pts[pts.length - 1].lon] : fallbackCenter;
+  const fallback = state.site ? [state.site.lat, state.site.lon] : [0, 0];
+  const center = pts.length ? [pts[pts.length - 1].lat, pts[pts.length - 1].lon] : fallback;
 
-  if (!leafletMap) {
-    leafletMap = L.map(mapEl, { zoomControl: true, attributionControl: true }).setView(center, 16);
+  if (!map) {
+    map = L.map(el, { zoomControl: true }).setView(center, 16);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; OpenStreetMap',
-    }).addTo(leafletMap);
-    leafletLayer = L.layerGroup().addTo(leafletMap);
+    }).addTo(map);
+    mapLayer = L.layerGroup().addTo(map);
   }
 
-  leafletLayer.clearLayers();
+  mapLayer.clearLayers();
   const bounds = [];
 
   if (pts.length) {
-    const latlngs = pts.map(p => [p.lat, p.lon]);
-    L.polyline(latlngs, { color: '#315eea', weight: 3, dashArray: '6 5' }).addTo(leafletLayer);
-    latlngs.forEach(ll => bounds.push(ll));
+    const coords = pts.map(p => [p.lat, p.lon]);
+    L.polyline(coords, { color: '#2563eb', weight: 3, dashArray: '6 5' }).addTo(mapLayer);
+    coords.forEach(c => bounds.push(c));
 
-    // Dock A (first point)
-    L.circleMarker(latlngs[0], {
-      radius: 7, color: '#ffffff', weight: 2, fillColor: '#067647', fillOpacity: 1,
-    }).bindPopup(`<b>Dock A</b><br>${esc(formattedTime(pts[0].ts))}`).addTo(leafletLayer);
+    L.circleMarker(coords[0], {
+      radius: 7, color: '#fff', weight: 2, fillColor: '#059669', fillOpacity: 1,
+    }).bindPopup(`<b>Dock A</b><br>${esc(fmtTime(pts[0].ts))}`).addTo(mapLayer);
 
-    // Current Drone position (latest point)
-    const latest = pts[pts.length - 1];
-    L.circleMarker([latest.lat, latest.lon], {
-      radius: 9, color: '#ffffff', weight: 2.5, fillColor: '#315eea', fillOpacity: 1,
-    }).bindPopup(`<b>Drone Position</b><br>Alt: ${latest.alt ?? '—'} m · Speed: ${latest.speed ?? '—'} m/s<br>${esc(formattedTime(latest.ts))}`).addTo(leafletLayer);
+    const last = pts[pts.length - 1];
+    L.circleMarker([last.lat, last.lon], {
+      radius: 8, color: '#fff', weight: 2.5, fillColor: '#2563eb', fillOpacity: 1,
+    }).bindPopup(`<b>Drone</b><br>${last.alt ?? '—'} m · ${last.speed ?? '—'} m/s`).addTo(mapLayer);
   }
 
-  // Alert pins
-  events.forEach(ev => {
+  events.filter(e => e.status === 'open').forEach(ev => {
     const lat = Number(ev.latitude);
     const lon = Number(ev.longitude);
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
-    const isHigh = String(ev.severity).toLowerCase() === 'high';
     L.circleMarker([lat, lon], {
-      radius: isHigh ? 8 : 6,
-      color: '#ffffff',
-      weight: 1.5,
-      fillColor: isHigh ? '#c43246' : '#d97706',
-      fillOpacity: 0.9,
-    }).bindPopup(`<b>${esc(ev.title)}</b><br>${esc(ev.severity.toUpperCase())} · Risk ${ev.risk_score}/100`).addTo(leafletLayer);
+      radius: ev.severity === 'high' ? 8 : 6,
+      color: '#fff', weight: 1.5,
+      fillColor: ev.severity === 'high' ? '#dc2626' : '#d97706',
+      fillOpacity: 0.95,
+    }).bindPopup(`<b>${esc(ev.title)}</b><br>${esc(ev.severity.toUpperCase())}`).addTo(mapLayer);
     bounds.push([lat, lon]);
   });
 
-  if (bounds.length > 1) {
-    leafletMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 17 });
-  } else {
-    leafletMap.setView(center, 16);
-  }
+  if (bounds.length > 1) map.fitBounds(bounds, { padding: [28, 28], maxZoom: 17 });
+  else map.setView(center, 16);
 }
 
-function renderTelemetryChart(series = []) {
+function renderChart(series = []) {
+  $('#chartCount').textContent = `${series.length} reading${series.length === 1 ? '' : 's'}`;
   const canvas = $('#telemetryChart');
-  const countNode = $('#telemetryPoints');
-  if (countNode) countNode.textContent = `${series.length} reading${series.length === 1 ? '' : 's'}`;
   if (!canvas || typeof window.Chart === 'undefined') return;
-
   const recent = series.slice(-24);
-  const labels = recent.map(r => formattedTime(r.timestamp, false));
+  const labels = recent.map(r => fmtTime(r.timestamp, false));
   const altitudes = recent.map(r => r.altitude);
   const speeds = recent.map(r => r.speed);
+
+  // Honest axis ranges so tiny 0.15 m/s noise doesn't look like a dramatic dive!
+  const maxAlt = Math.max(60, ...altitudes.filter(Number.isFinite).map(v => v * 1.25));
+  const maxSpd = Math.max(10, ...speeds.filter(Number.isFinite).map(v => v * 1.5));
 
   if (telemetryChart) {
     telemetryChart.data.labels = labels;
     telemetryChart.data.datasets[0].data = altitudes;
     telemetryChart.data.datasets[1].data = speeds;
+    telemetryChart.options.scales.yAlt.max = Math.ceil(maxAlt / 10) * 10;
+    telemetryChart.options.scales.ySpd.max = Math.ceil(maxSpd);
     telemetryChart.update();
     return;
   }
@@ -242,19 +228,19 @@ function renderTelemetryChart(series = []) {
         {
           label: 'Altitude (m)',
           data: altitudes,
-          borderColor: '#315eea',
-          backgroundColor: 'rgba(49, 94, 234, 0.1)',
-          tension: 0.3,
+          borderColor: '#2563eb',
+          backgroundColor: 'rgba(37,99,235,0.08)',
           fill: true,
+          tension: 0.25,
           yAxisID: 'yAlt',
           pointRadius: 3,
         },
         {
           label: 'Speed (m/s)',
           data: speeds,
-          borderColor: '#067647',
+          borderColor: '#059669',
           backgroundColor: 'transparent',
-          tension: 0.3,
+          tension: 0.25,
           yAxisID: 'ySpd',
           pointRadius: 3,
         },
@@ -264,329 +250,368 @@ function renderTelemetryChart(series = []) {
       responsive: true,
       maintainAspectRatio: false,
       interaction: { mode: 'index', intersect: false },
-      plugins: { legend: { labels: { boxWidth: 10, font: { size: 10 } } } },
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
       scales: {
-        x: { ticks: { font: { size: 9 }, maxTicksLimit: 6 }, grid: { display: false } },
-        yAlt: { position: 'left', ticks: { font: { size: 9 } }, title: { display: true, text: 'm', font: { size: 9 } } },
-        ySpd: { position: 'right', grid: { display: false }, ticks: { font: { size: 9 } }, title: { display: true, text: 'm/s', font: { size: 9 } } },
+        x: { grid: { display: false }, ticks: { font: { size: 10 }, maxTicksLimit: 6 } },
+        yAlt: { position: 'left', min: 0, max: Math.ceil(maxAlt / 10) * 10, ticks: { font: { size: 10 } }, title: { display: true, text: 'm', font: { size: 10 } } },
+        ySpd: { position: 'right', min: 0, max: Math.ceil(maxSpd), grid: { display: false }, ticks: { font: { size: 10 } }, title: { display: true, text: 'm/s', font: { size: 10 } } },
       },
     },
   });
 }
 
-function renderEvents(events = []) {
-  const list = $('#eventList');
-  if (!events.length) {
-    list.innerHTML = '<div class="event-empty">No review events recorded. Rule matches will appear here with their supporting evidence.</div>';
+function renderObjectMix(labels = []) {
+  const total = labels.reduce((s, x) => s + Number(x.count || 0), 0);
+  $('#mixTotal').textContent = `${total} total`;
+  const box = $('#objectMix');
+  if (!labels.length) {
+    box.innerHTML = '<div class="card-sub" style="grid-column:1/-1;">No objects logged yet.</div>';
     return;
   }
-  list.innerHTML = events.slice(0, 6).map(event => {
-    const severity = ['low', 'medium', 'high'].includes(String(event.severity).toLowerCase())
-      ? String(event.severity).toLowerCase()
-      : 'medium';
-    const status = event.status || 'open';
-    const frames = safeJsonArray(event.frame_ids);
-    const statusBadge = status !== 'open'
-      ? `<span class="status-pill ${esc(status)}">${esc(status)}</span>`
-      : '';
-    return `<article class="event-row is-${esc(status)}">
-      <span class="event-symbol ${severity}" aria-hidden="true"><svg class="icon"><use href="#i-alert"/></svg></span>
-      <div class="event-copy">
-        <div class="event-title">${esc(event.title)} ${statusBadge}</div>
-        <div class="event-detail">${esc(event.detail)}</div>
-        <div class="event-time">
-          <svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>${esc(formattedTime(event.created_at))}
-          <span>·</span>Risk ${Number(event.risk_score) || 0}/100
-          ${frames.length ? `<span>·</span>${frames.length} evidence frame${frames.length === 1 ? '' : 's'}` : ''}
-        </div>
-        ${frames.length ? `<div class="evidence-links">${frames.slice(0, 4).map(fid => `<button type="button" class="evidence-ref" data-frame-id="${esc(fid)}">${esc(fid)}</button>`).join('')}</div>` : ''}
-        <div class="event-actions">
-          ${status !== 'acknowledged' ? `<button type="button" class="event-action-btn ack" data-event-id="${esc(event.id)}" data-status="acknowledged"><svg class="icon"><use href="#i-check"/></svg>Acknowledge</button>` : ''}
-          ${status !== 'dismissed' ? `<button type="button" class="event-action-btn" data-event-id="${esc(event.id)}" data-status="dismissed">Dismiss</button>` : ''}
-          ${status !== 'open' ? `<button type="button" class="event-action-btn" data-event-id="${esc(event.id)}" data-status="open">Reopen</button>` : ''}
-        </div>
-      </div>
-      <span class="severity ${severity}">${esc(severity)}</span>
-    </article>`;
-  }).join('') + '<div class="event-foot">Risk scores are rule-based prompts for human review.</div>';
+  const max = Math.max(...labels.map(x => Number(x.count || 0)), 1);
+  box.innerHTML = labels.slice(0, 6).map(x => {
+    const pct = Math.max(4, Math.round((Number(x.count) / max) * 100));
+    return `<div><div class="mix-top"><span>${esc(x.label)}</span><b>${x.count}</b></div><div class="mix-track"><div class="mix-fill" style="width:${pct}%"></div></div></div>`;
+  }).join('');
 }
 
-function renderObjectBreakdown(labels = []) {
-  const total = labels.reduce((sum, item) => sum + (Number(item.count) || 0), 0);
-  $('#breakdownTotal').textContent = `${total} frame sighting${total === 1 ? '' : 's'}`;
-  if (!labels.length) {
-    $('#objectBreakdown').innerHTML = '<p class="breakdown-empty">Object labels will appear after model detections are indexed.</p>';
+function renderEvidenceChips(ev) {
+  const items = ev.evidence_frames || [];
+  if (!items.length) return '';
+  return `<div class="chip-row">${items.slice(0, 4).map(f =>
+    `<button type="button" class="evidence-chip" data-frame-id="${esc(f.frame_id)}">${esc(fmtTime(f.timestamp, false))} · ${esc(f.zone)} · ${esc(f.objects)}</button>`
+  ).join('')}</div>`;
+}
+
+function renderAlertContainer(container, events, emptyText) {
+  if (!events.length) {
+    container.innerHTML = `<div class="empty-state">${esc(emptyText)}</div>`;
     return;
   }
-  const max = Math.max(...labels.map(item => Number(item.count) || 0), 1);
-  $('#objectBreakdown').innerHTML = labels.slice(0, 6).map(item => {
-    const count = Number(item.count) || 0;
-    const percent = Math.max(5, Math.round(count / max * 100));
-    return `<div class="breakdown-item"><div class="breakdown-top"><span>${esc(item.label)}</span><b>${count}</b></div><div class="breakdown-track" role="progressbar" aria-label="${esc(item.label)} frame sightings" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${count}"><i style="width:${percent}%"></i></div></div>`;
+  container.innerHTML = events.map(ev => {
+    const sev = ['high', 'medium', 'low'].includes(ev.severity) ? ev.severity : 'medium';
+    const resolved = ev.status !== 'open';
+    const reviewedNote = ev.updated_at && resolved ? `<span>Reviewed ${esc(fmtTime(ev.updated_at))}</span>` : '';
+    return `<article class="alert-item ${resolved ? 'is-resolved' : ''}">
+      <div class="alert-icon ${sev}"><svg class="icon"><use href="#i-alert"/></svg></div>
+      <div>
+        <div class="alert-title">
+          ${esc(ev.title)}
+          ${resolved ? `<span class="badge ${ev.status === 'acknowledged' ? 'badge-ok' : 'badge-neutral'}">${esc(ev.status)}</span>` : ''}
+        </div>
+        <div class="alert-detail">${esc(ev.detail)}</div>
+        <div class="alert-meta">
+          <span>${esc(fmtTime(ev.created_at))}</span>
+          <span>Risk ${ev.risk_score}/100</span>
+          ${reviewedNote}
+        </div>
+        ${renderEvidenceChips(ev)}
+        <div class="alert-actions">
+          ${ev.status !== 'acknowledged' ? `<button type="button" class="btn btn-sm btn-ok" data-event-id="${esc(ev.id)}" data-status="acknowledged"><svg class="icon"><use href="#i-check"/></svg>Acknowledge</button>` : ''}
+          ${ev.status !== 'dismissed' ? `<button type="button" class="btn btn-sm" data-event-id="${esc(ev.id)}" data-status="dismissed">Dismiss</button>` : ''}
+          ${resolved ? `<button type="button" class="btn btn-sm" data-event-id="${esc(ev.id)}" data-status="open">Reopen</button>` : ''}
+        </div>
+      </div>
+      <span class="badge badge-${sev}">${esc(sev)}</span>
+    </article>`;
   }).join('');
+}
+
+async function loadAlerts() {
+  try {
+    const list = await api(`/api/events${qsSession({ status: state.alertStatus })}`);
+    const emptyMsg = state.alertStatus === 'open'
+      ? 'No open alerts awaiting review.'
+      : `No ${state.alertStatus || ''} alerts found.`;
+    renderAlertContainer($('#alertsList'), list, emptyMsg);
+  } catch (err) {
+    toast(`Could not load alerts: ${err.message}`, 4500);
+  }
 }
 
 async function loadFrames() {
-  const query = $('#searchInput').value.trim();
-  const eventVal = $('#eventFilter')?.value || '';
-  const afterRaw = $('#afterInput')?.value || '';
-  const beforeRaw = $('#beforeInput')?.value || '';
-  const afterIso = afterRaw ? new Date(afterRaw).toISOString() : '';
-  const beforeIso = beforeRaw ? new Date(beforeRaw).toISOString() : '';
-
-  const params = new URLSearchParams({
-    q: query,
-    object: activeFilter,
-    event: eventVal,
-    after: afterIso,
-    before: beforeIso,
-    session_id: activeSession,
-    limit: '60',
-  });
-  const frames = await getJson(`/api/frames?${params}`);
-  $('#resultCount').textContent = `${frames.length} result${frames.length === 1 ? '' : 's'}`;
-  const list = $('#frameList');
-  if (!frames.length) {
-    list.innerHTML = '<div class="event-empty">No matching frame evidence. Try another object, time range, or search term.</div>';
-    $('#frameFoot').textContent = 'Search uses SQLite FTS5 descriptions, zones, and object labels';
-    return;
+  try {
+    const afterRaw = $('#afterInput').value;
+    const beforeRaw = $('#beforeInput').value;
+    const frames = await api(`/api/frames${qsSession({
+      q: $('#searchInput').value.trim(),
+      object: $('#objectFilter').value,
+      event: $('#eventFilter').value,
+      after: afterRaw ? new Date(afterRaw).toISOString() : '',
+      before: beforeRaw ? new Date(beforeRaw).toISOString() : '',
+      limit: 60,
+    })}`);
+    $('#evidenceCount').textContent = `${frames.length} frame${frames.length === 1 ? '' : 's'}`;
+    const grid = $('#frameGrid');
+    if (!frames.length) {
+      grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;">No frames match your filters. Try clearing the search or date range.</div>';
+      return;
+    }
+    grid.innerHTML = frames.map(f => {
+      const label = f.objects || 'Unclassified';
+      const icon = /person/i.test(label) ? 'i-person' : /car|truck|bus|motorcycle/i.test(label) ? 'i-car' : 'i-frames';
+      const media = f.image_path
+        ? `<img loading="lazy" src="/api/frames/${encodeURIComponent(f.id)}/image" alt="${esc(label)}">`
+        : `<svg class="icon" style="width:28px;height:28px;"><use href="#${icon}"/></svg>`;
+      return `<button type="button" class="frame-card" data-frame-id="${esc(f.id)}">
+        <div class="frame-thumb">${media}</div>
+        <div class="frame-title"><span>${esc(label)}</span><span class="badge badge-neutral">${esc(f.zone || 'Perimeter')}</span></div>
+        <div class="frame-desc">${esc(f.description)}</div>
+        <div class="frame-foot"><span>${esc(fmtTime(f.timestamp))}</span><span>${esc(f.source === 'simulated' ? 'Sample data' : 'Uploaded video')}</span></div>
+      </button>`;
+    }).join('');
+  } catch (err) {
+    toast(`Could not search frames: ${err.message}`, 4500);
   }
-  list.innerHTML = frames.slice(0, 12).map(frame => {
-    const objectNames = frame.objects || 'No object labels';
-    const icon = /person/i.test(objectNames) ? 'i-person' : /car|truck|motorcycle|bus/i.test(objectNames) ? 'i-car' : 'i-frames';
-    const thumb = frame.image_path
-      ? `<img loading="lazy" src="/api/frames/${encodeURIComponent(frame.id)}/image" alt="Sampled video frame ${esc(frame.id)}">`
-      : `<svg class="icon" aria-hidden="true"><use href="#${icon}"/></svg>`;
-    return `<button class="frame-row" type="button" data-frame-id="${esc(frame.id)}" aria-label="Open frame ${esc(frame.id)}, ${esc(objectNames)}, ${esc(formattedTime(frame.timestamp))}">
-      <span class="frame-thumb">${thumb}</span>
-      <span class="frame-main"><b>${esc(objectNames)}</b><span>${esc(frame.description)}</span><span class="source">${esc(frame.source || 'unknown')}${frame.zone ? ` · ${esc(frame.zone)}` : ''}</span></span>
-      <span class="frame-meta">${esc(formattedTime(frame.timestamp))}<br>${esc(frame.id.slice(-10))}</span>
-    </button>`;
-  }).join('');
-  $('#frameFoot').textContent = `Showing ${Math.min(frames.length, 12)} of ${frames.length} indexed observations`;
 }
 
-function drawFrameWithBoxes(canvas, imageUrl, objectsDetail = []) {
+function drawBoxes(canvas, url, details = []) {
   const ctx = canvas.getContext('2d');
   const img = new Image();
   img.onload = () => {
     canvas.width = img.naturalWidth;
     canvas.height = img.naturalHeight;
     ctx.drawImage(img, 0, 0);
-    objectsDetail.forEach(obj => {
-      if (!Array.isArray(obj.bbox) || obj.bbox.length !== 4) return;
-      const [x1, y1, x2, y2] = obj.bbox;
-      ctx.strokeStyle = obj.label.toLowerCase() === 'person' ? '#ef4444' : '#315eea';
+    details.forEach(o => {
+      if (!Array.isArray(o.bbox) || o.bbox.length !== 4) return;
+      const [x1, y1, x2, y2] = o.bbox;
+      ctx.strokeStyle = o.label.toLowerCase() === 'person' ? '#dc2626' : '#2563eb';
       ctx.lineWidth = Math.max(2, img.naturalWidth / 240);
       ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
-      const caption = `${obj.label} ${Math.round((obj.confidence || 0) * 100)}%`;
+      const text = `${o.label} ${Math.round((o.confidence || 0) * 100)}%`;
       ctx.font = `bold ${Math.max(12, img.naturalWidth / 45)}px sans-serif`;
-      const tw = ctx.measureText(caption).width + 8;
+      const w = ctx.measureText(text).width + 8;
       ctx.fillStyle = ctx.strokeStyle;
-      ctx.fillRect(x1, Math.max(0, y1 - 22), tw, 22);
+      ctx.fillRect(x1, Math.max(0, y1 - 22), w, 22);
       ctx.fillStyle = '#fff';
-      ctx.fillText(caption, x1 + 4, Math.max(15, y1 - 6));
+      ctx.fillText(text, x1 + 4, Math.max(15, y1 - 6));
     });
   };
-  img.src = imageUrl;
+  img.src = url;
 }
 
-async function openFrame(id) {
+async function openFrameModal(id) {
   try {
-    const frame = await getJson(`/api/frames/${encodeURIComponent(id)}`);
-    const media = frame.has_image
-      ? `<div class="dialog-canvas-wrap"><canvas id="bboxCanvas"></canvas></div>`
-      : '<div class="no-frame-media">No image is stored for this observation. Simulated sample records contain text evidence only.</div>';
-    const objBadges = (frame.objects_detail || [])
-      .map(o => `${esc(o.label)} (${Math.round((o.confidence || 0) * 100)}%${o.track_id ? `, ${esc(o.track_id)}` : ''})`)
-      .join(' · ');
-    $('#dialogTitle').textContent = frame.objects || 'Unclassified frame';
-    $('#dialogContent').innerHTML = `${media}<div class="dialog-meta">
-      <div><span>FRAME ID</span><b>${esc(frame.id)}</b></div>
-      <div><span>OBSERVED</span><b>${esc(formattedTime(frame.timestamp))}</b></div>
-      <div><span>DETECTIONS</span><b>${objBadges || 'None'}</b></div>
-      <div><span>SOURCE / ZONE</span><b>${esc(frame.source)}${frame.zone ? ` · ${esc(frame.zone)}` : ''}</b></div>
-      <div style="grid-column: 1 / -1;"><span>DESCRIPTION</span><b>${esc(frame.description)}</b></div>
-      ${frame.latitude != null ? `<div style="grid-column: 1 / -1;"><span>GPS CONTEXT</span><b>${Number(frame.latitude).toFixed(5)}, ${Number(frame.longitude).toFixed(5)} · Alt ${frame.altitude ?? '—'} m · Speed ${frame.speed ?? '—'} m/s</b></div>` : ''}
-    </div>`;
-    $('#frameDialog').showModal();
-    if (frame.has_image) {
-      drawFrameWithBoxes($('#bboxCanvas'), `/api/frames/${encodeURIComponent(id)}/image`, frame.objects_detail || []);
-    }
-  } catch (error) {
-    toast(`Could not open frame: ${error.message}`);
+    const f = await api(`/api/frames/${encodeURIComponent(id)}`);
+    $('#modalTitle').textContent = `${f.objects || 'Unclassified'} · ${f.zone || 'Perimeter'}`;
+    const media = f.has_image
+      ? '<div class="canvas-wrap"><canvas id="modalCanvas"></canvas></div>'
+      : '<div class="no-media">No image stored for this sample observation. Upload a video clip to inspect real frames with bounding boxes.</div>';
+    const detections = (f.objects_detail || [])
+      .map(o => `${esc(o.label)} (${Math.round((o.confidence || 0) * 100)}%)`)
+      .join(', ') || 'None';
+    $('#modalBody').innerHTML = `${media}
+      <div class="meta-grid">
+        <div class="meta-box"><span>Observed</span><b>${esc(fmtTime(f.timestamp))}</b></div>
+        <div class="meta-box"><span>Zone</span><b>${esc(f.zone || 'Perimeter')}</b></div>
+        <div class="meta-box"><span>Detections</span><b>${detections}</b></div>
+        <div class="meta-box"><span>Source</span><b>${esc(f.source === 'simulated' ? 'Sample data' : 'Uploaded video')}</b></div>
+        <div class="meta-box meta-wide"><span>Description</span><b>${esc(f.description)}</b></div>
+        ${f.latitude != null ? `<div class="meta-box meta-wide"><span>Telemetry</span><b>${Number(f.latitude).toFixed(5)}°, ${Number(f.longitude).toFixed(5)}° · Alt ${f.altitude ?? '—'} m · Speed ${f.speed ?? '—'} m/s</b></div>` : ''}
+      </div>`;
+    $('#frameModal').showModal();
+    if (f.has_image) drawBoxes($('#modalCanvas'), `/api/frames/${encodeURIComponent(id)}/image`, f.objects_detail || []);
+  } catch (err) {
+    toast(`Could not load frame: ${err.message}`, 4500);
   }
 }
 
-async function sendQuestion(question) {
+async function sendChat(question) {
   const clean = question.trim();
   if (!clean) return;
-  const messages = $('#chatMessages');
-  messages.insertAdjacentHTML('beforeend', `<div class="chat-entry user-entry"><div class="chat-content"><p>${esc(clean)}</p></div></div>`);
-  const pendingId = `pending-${Date.now()}`;
-  messages.insertAdjacentHTML('beforeend', `<div class="chat-entry assistant-entry" id="${pendingId}"><span class="chat-avatar"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg></span><div class="chat-content"><b>Aegis analyst</b><p>Searching stored evidence…</p></div></div>`);
+  const stream = $('#chatStream');
+  stream.insertAdjacentHTML('beforeend', `<div class="chat-msg user"><strong>You</strong>${esc(clean)}</div>`);
+  const pending = document.createElement('div');
+  pending.className = 'chat-msg assistant';
+  pending.innerHTML = '<strong>Aegis Assistant</strong>Searching patrol evidence…';
+  stream.appendChild(pending);
   $('#chatInput').value = '';
-  messages.scrollTop = messages.scrollHeight;
+  stream.scrollTop = stream.scrollHeight;
   try {
-    const result = await getJson('/api/chat', {
+    const res = await api('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question: clean }),
+      body: JSON.stringify({ question: clean, session_id: state.sessionId }),
     });
-    const evidence = (result.evidence || []).slice(0, 6);
-    const refs = evidence.length
-      ? `<div class="evidence-links">Evidence ${evidence.map(item => `<button type="button" class="evidence-ref" data-frame-id="${esc(item.frame_id)}">${esc(item.frame_id)} · ${esc(formattedTime(item.timestamp, false))}</button>`).join('')}</div>`
-      : '';
-    $(`#${pendingId}`).innerHTML = `<span class="chat-avatar"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg></span><div class="chat-content"><b>Aegis analyst</b><p>${esc(result.answer)}</p>${refs}</div>`;
-  } catch (error) {
-    $(`#${pendingId}`).innerHTML = `<span class="chat-avatar"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg></span><div class="chat-content"><b>Aegis analyst</b><p>Could not search evidence: ${esc(error.message)}</p></div>`;
+    const chips = (res.evidence || []).slice(0, 6).map(e =>
+      `<button type="button" class="evidence-chip" data-frame-id="${esc(e.frame_id)}">${esc(fmtTime(e.timestamp, false))} · ${esc(e.zone || 'Perimeter')} · ${esc(e.objects || 'Frame')}</button>`
+    ).join('');
+    pending.innerHTML = `<strong>Aegis Assistant</strong>${esc(res.answer)}${chips ? `<div class="chip-row">${chips}</div>` : ''}`;
+  } catch (err) {
+    pending.innerHTML = `<strong>Aegis Assistant</strong>Error: ${esc(err.message)}`;
   }
-  messages.scrollTop = messages.scrollHeight;
+  stream.scrollTop = stream.scrollHeight;
 }
 
-async function generateReport(button) {
-  setButtonBusy(button, true, 'Preparing…');
+async function loadReport() {
   try {
-    const report = await getJson('/api/report');
-    $('#reportBody').innerHTML = `<p class="report-summary">${esc(report.one_sentence_summary || report.summary)}</p>
-      <div class="report-stats">
-        <div><b>${Number(report.session_count) || 0}</b><span>SESSIONS</span></div>
-        <div><b>${Number(report.frames) || 0}</b><span>FRAMES</span></div>
-        <div><b>${Number(report.objects) || 0}</b><span>OBJECTS</span></div>
-        <div><b>${(report.events || []).length}</b><span>REVIEW EVENTS</span></div>
+    const r = await api(`/api/report${qsSession()}`);
+    const objSummary = (r.object_counts || []).map(x => `${esc(x.label)} (${x.count})`).join(', ') || 'None';
+    $('#reportCard').innerHTML = `
+      <div class="card-head">
+        <h2>${state.sessionId ? 'Selected patrol briefing' : 'All patrols briefing'}</h2>
+        <span class="card-sub">Generated ${esc(fmtTime(r.generated_at))}</span>
       </div>
-      <p><strong>Object sightings</strong> ${report.object_counts?.length ? report.object_counts.map(item => `${esc(item.label)} ${Number(item.count)}`).join(' · ') : 'None recorded'}</p>
-      <p class="report-actions"><strong>Suggested review</strong> ${(report.recommendations || []).map(esc).join(' · ')}</p>
-      <p>Generated ${esc(formattedTime(report.generated_at))} · Confirm findings against source footage.</p>`;
-    toast('Security report updated');
-  } catch (error) {
-    toast(`Report failed: ${error.message}`);
-  } finally {
-    setButtonBusy(button, false);
+      <p style="font-size:14px;margin:0 0 12px;">${esc(r.one_sentence_summary)}</p>
+      <div class="report-metrics">
+        <div class="report-metric"><b>${r.frames}</b><span>Frames</span></div>
+        <div class="report-metric"><b>${r.objects}</b><span>Detections</span></div>
+        <div class="report-metric"><b>${r.open_events}</b><span>Open alerts</span></div>
+        <div class="report-metric"><b>${r.acknowledged_events}</b><span>Reviewed</span></div>
+      </div>
+      <p style="font-size:13px;"><b>Objects observed:</b> ${objSummary}</p>
+      <h3 style="font-size:13px;margin:14px 0 6px;">Recommended actions</h3>
+      <ul class="rec-list">${(r.recommendations || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  } catch (err) {
+    toast(`Could not load report: ${err.message}`, 4500);
   }
 }
 
-$('#refresh').addEventListener('click', loadDashboard);
-$('#sessionSelect')?.addEventListener('change', event => {
-  activeSession = event.target.value;
-  loadDashboard();
-});
-$('#searchInput').addEventListener('input', () => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => loadFrames().catch(error => toast(`Search failed: ${error.message}`)), 180);
-});
-$('#eventFilter')?.addEventListener('change', () => loadFrames().catch(error => toast(`Filter failed: ${error.message}`)));
-$('#afterInput')?.addEventListener('change', () => loadFrames().catch(error => toast(`Filter failed: ${error.message}`)));
-$('#beforeInput')?.addEventListener('change', () => loadFrames().catch(error => toast(`Filter failed: ${error.message}`)));
-$('#clearTimeFilter')?.addEventListener('click', () => {
-  $('#afterInput').value = '';
-  $('#beforeInput').value = '';
-  $('#eventFilter').value = '';
-  loadFrames().catch(error => toast(`Filter failed: ${error.message}`));
-});
+function pollJob(sessionId, filename) {
+  const banner = $('#jobBanner');
+  banner.hidden = false;
+  $('#jobText').textContent = `Processing "${filename}" in the background…`;
+  clearInterval(state.pollTimer);
+  state.pollTimer = setInterval(async () => {
+    try {
+      const s = await api(`/api/sessions/${encodeURIComponent(sessionId)}`);
+      if (s.status === 'complete') {
+        clearInterval(state.pollTimer);
+        banner.hidden = true;
+        toast(`Finished indexing ${s.frames} frame(s) from "${filename}"`);
+        state.sessionId = sessionId;
+        refreshAll();
+      } else if (s.status === 'failed') {
+        clearInterval(state.pollTimer);
+        banner.hidden = true;
+        toast(`Processing failed for "${filename}"`, 5000);
+      }
+    } catch {
+      clearInterval(state.pollTimer);
+      banner.hidden = true;
+    }
+  }, 1500);
+}
 
-$$('.filter-chip[data-filter]').forEach(button => button.addEventListener('click', () => {
-  $$('.filter-chip[data-filter]').forEach(chip => { chip.classList.remove('selected'); chip.setAttribute('aria-pressed', 'false'); });
-  button.classList.add('selected');
-  button.setAttribute('aria-pressed', 'true');
-  activeFilter = button.dataset.filter || '';
-  loadFrames().catch(error => toast(`Search failed: ${error.message}`));
-}));
+async function refreshAll() {
+  await loadOverview();
+  if (state.tab === 'alerts') loadAlerts();
+  if (state.tab === 'evidence') loadFrames();
+  if (state.tab === 'report') loadReport();
+}
 
-$('#frameList').addEventListener('click', event => {
-  const button = event.target.closest('[data-frame-id]');
-  if (button) openFrame(button.dataset.frameId);
-});
-$('#eventList').addEventListener('click', async event => {
-  const frameBtn = event.target.closest('[data-frame-id]');
-  if (frameBtn) {
-    openFrame(frameBtn.dataset.frameId);
-    return;
-  }
-  const statusBtn = event.target.closest('[data-event-id]');
+// Event bindings
+$$('.nav-tab').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+document.addEventListener('click', async e => {
+  const link = e.target.closest('[data-tab-link]');
+  if (link) { e.preventDefault(); switchTab(link.dataset.tabLink); return; }
+
+  const frameBtn = e.target.closest('[data-frame-id]');
+  if (frameBtn) { openFrameModal(frameBtn.dataset.frameId); return; }
+
+  const statusBtn = e.target.closest('[data-event-id]');
   if (statusBtn) {
     try {
-      await getJson(`/api/events/${encodeURIComponent(statusBtn.dataset.eventId)}`, {
+      await api(`/api/events/${encodeURIComponent(statusBtn.dataset.eventId)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: statusBtn.dataset.status }),
       });
-      await loadDashboard();
       toast(`Alert marked as ${statusBtn.dataset.status}`);
-    } catch (error) {
-      toast(`Failed to update alert: ${error.message}`);
+      await refreshAll();
+    } catch (err) {
+      toast(`Could not update alert: ${err.message}`, 4500);
     }
+    return;
   }
-});
-$('#chatMessages').addEventListener('click', event => {
-  const button = event.target.closest('[data-frame-id]');
-  if (button) openFrame(button.dataset.frameId);
-});
-$('#chatForm').addEventListener('submit', event => { event.preventDefault(); sendQuestion($('#chatInput').value); });
-$$('.prompt-suggestions button').forEach(button => button.addEventListener('click', () => sendQuestion(button.textContent)));
-$('#generateReport').addEventListener('click', event => generateReport(event.currentTarget));
-$('#closeDialog').addEventListener('click', () => $('#frameDialog').close());
-$('#frameDialog').addEventListener('click', event => { if (event.target === $('#frameDialog')) $('#frameDialog').close(); });
 
-$('#simulate').addEventListener('click', async event => {
-  const button = event.currentTarget;
-  setButtonBusy(button, true, 'Adding frame…');
-  try {
-    await getJson('/api/simulate', { method: 'POST' });
-    await loadDashboard();
-    toast('Simulated patrol observation recorded');
-  } catch (error) {
-    toast(`Simulation failed: ${error.message}`);
-  } finally {
-    setButtonBusy(button, false);
+  const promptBtn = e.target.closest('[data-prompt]');
+  if (promptBtn) { sendChat(promptBtn.dataset.prompt); return; }
+
+  // Close demo menu on outside click
+  if (!e.target.closest('.menu-wrap')) {
+    $('#demoMenu').hidden = true;
+    $('#demoMenuBtn').setAttribute('aria-expanded', 'false');
   }
 });
-$('#simulateMidnight').addEventListener('click', async event => {
-  const button = event.currentTarget;
-  setButtonBusy(button, true, 'Triggering…');
-  try {
-    const res = await getJson('/api/simulate?scenario=midnight_person', { method: 'POST' });
-    await loadDashboard();
-    toast(`Midnight test recorded (${(res.events_created || []).length} new alert(s))`);
-  } catch (error) {
-    toast(`Midnight test failed: ${error.message}`);
-  } finally {
-    setButtonBusy(button, false);
-  }
+
+$('#demoMenuBtn').addEventListener('click', () => {
+  const menu = $('#demoMenu');
+  menu.hidden = !menu.hidden;
+  $('#demoMenuBtn').setAttribute('aria-expanded', String(!menu.hidden));
 });
-$('#videoFile').addEventListener('change', async event => {
-  const input = event.currentTarget;
-  const file = input.files?.[0];
+
+$$('#demoMenu [data-scenario]').forEach(btn => btn.addEventListener('click', async () => {
+  $('#demoMenu').hidden = true;
+  try {
+    const res = await api(`/api/simulate?scenario=${encodeURIComponent(btn.dataset.scenario)}`, { method: 'POST' });
+    const count = (res.events_created || []).length;
+    toast(count ? `Simulation complete (${count} new alert(s))` : 'Simulated event recorded');
+    await refreshAll();
+  } catch (err) {
+    toast(`Simulation failed: ${err.message}`, 4500);
+  }
+}));
+
+$('#sessionSelect').addEventListener('change', e => {
+  state.sessionId = e.target.value;
+  refreshAll();
+});
+
+$$('.seg-btn[data-alert-status]').forEach(btn => btn.addEventListener('click', () => {
+  $$('.seg-btn').forEach(b => b.classList.remove('is-active'));
+  btn.classList.add('is-active');
+  state.alertStatus = btn.dataset.alertStatus;
+  loadAlerts();
+}));
+
+$('#searchInput').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(loadFrames, 180);
+});
+['#objectFilter', '#eventFilter', '#afterInput', '#beforeInput'].forEach(sel => {
+  $(sel).addEventListener('change', loadFrames);
+});
+$('#clearFilters').addEventListener('click', () => {
+  $('#searchInput').value = '';
+  $('#objectFilter').value = '';
+  $('#eventFilter').value = '';
+  $('#afterInput').value = '';
+  $('#beforeInput').value = '';
+  loadFrames();
+});
+
+$('#chatForm').addEventListener('submit', e => { e.preventDefault(); sendChat($('#chatInput').value); });
+$('#refreshReport').addEventListener('click', loadReport);
+$('#printReport').addEventListener('click', () => window.print());
+$('#closeModal').addEventListener('click', () => $('#frameModal').close());
+$('#frameModal').addEventListener('click', e => { if (e.target === $('#frameModal')) $('#frameModal').close(); });
+
+$('#videoFile').addEventListener('change', async e => {
+  const file = e.target.files?.[0];
   if (!file) return;
-  const label = $('.upload-button span');
-  const original = label.textContent;
-  label.textContent = 'Uploading…';
-  $('.upload-button').setAttribute('aria-busy', 'true');
   try {
     const body = new FormData();
     body.append('file', file);
-    const result = await getJson('/api/upload', { method: 'POST', body });
-    activeSession = result.session_id || '';
-    await loadDashboard();
-    toast(`Indexed ${result.sampled_frames} frames from ${file.name}`);
-  } catch (error) {
-    toast(`Upload failed: ${error.message}`);
+    const res = await api('/api/upload', { method: 'POST', body });
+    pollJob(res.session_id, file.name);
+  } catch (err) {
+    toast(`Upload failed: ${err.message}`, 4500);
   } finally {
-    label.textContent = original;
-    $('.upload-button').removeAttribute('aria-busy');
-    input.value = '';
+    e.target.value = '';
   }
 });
 
-document.addEventListener('keydown', event => {
-  const target = event.target;
-  const typing = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target?.isContentEditable;
-  if (event.key === '/' && !typing && !event.ctrlKey && !event.metaKey) {
-    event.preventDefault();
+document.addEventListener('keydown', e => {
+  const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+  if (e.key === '/' && !typing) {
+    e.preventDefault();
+    switchTab('evidence');
     $('#searchInput').focus();
   }
 });
 
-$('#today').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
-loadDashboard();
-window.setInterval(() => loadDashboard(), 15000);
+refreshAll();
+setInterval(() => {
+  if (state.tab === 'overview') loadOverview();
+}, 15000);
