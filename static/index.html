@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f5">
+  <title>Aegis — Airspace security</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/theme-standard.css">
+</head>
+<body>
+  <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.3"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.3"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.3"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.3"/></symbol>
+    <symbol id="i-frames" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4m-4 6h4m10-6h4m-4 6h4"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 21 20H3L12 3.5Z"/><path d="M12 9v5m0 3h.01"/></symbol>
+    <symbol id="i-signal" viewBox="0 0 24 24"><path d="M3 12a13 13 0 0 1 18 0M6 15a9 9 0 0 1 12 0m-9 3a4 4 0 0 1 6 0M12 21h.01"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 1.9 5.9L20 11l-6.1 2.1L12 19l-1.9-5.9L4 11l6.1-2.1L12 3Z"/><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"/></symbol>
+    <symbol id="i-report" viewBox="0 0 24 24"><path d="M6 3.5h8l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M14 4v4h4M8 12h7M8 16h7"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.7 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.3-3"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/></symbol>
+    <symbol id="i-car" viewBox="0 0 24 24"><path d="m4 11 1.5-4h13L20 11l1 1v6h-3v-2H6v2H3v-6l1-1Z"/><path d="M5.5 7 7 4.5h10L18.5 7M6 12h.01M18 12h.01"/></symbol>
+    <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="3"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="m21 3-7.2 18-3.6-7.2L3 10.2 21 3Z"/><path d="M10.2 13.8 15 9"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.4 8.2-8 10-4.6-1.8-8-5-8-10V6l8-3Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/></symbol>
+  </svg>
+
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <main id="main">
+    <header class="topbar">
+      <a class="brand" href="#overview" aria-label="Aegis overview"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span><span class="brand-name">aegis<span>.</span><small>FLYTBASE SECURITY</small></span></a>
+      <nav class="main-nav" aria-label="Primary navigation">
+        <a class="nav-link active" href="#overview" aria-current="page"><svg class="icon"><use href="#i-grid"/></svg><span>Overview</span></a>
+        <a class="nav-link" href="#investigations"><svg class="icon"><use href="#i-alert"/></svg><span>Investigations</span><span id="eventNav" class="nav-count">0</span></a>
+        <a class="nav-link" href="#evidence"><svg class="icon"><use href="#i-frames"/></svg><span>Frame evidence</span><span id="frameNav" class="nav-count">0</span></a>
+        <a class="nav-link" href="#telemetry"><svg class="icon"><use href="#i-signal"/></svg><span>Telemetry</span></a>
+        <a class="nav-link" href="#assistant"><svg class="icon"><use href="#i-spark"/></svg><span>Assistant</span></a>
+        <a class="nav-link" href="#reports"><svg class="icon"><use href="#i-report"/></svg><span>Reports</span></a>
+      </nav>
+      <div class="topbar-right"><span class="online-label"><i class="status-dot"></i> SYSTEM ONLINE</span><button class="icon-button" id="refresh" aria-label="Refresh dashboard" title="Refresh dashboard"><svg class="icon"><use href="#i-refresh"/></svg></button><span class="operator-avatar top-avatar" aria-hidden="true">SA</span></div>
+    </header>
+    <div class="page-wrap" id="overview">
+      <section class="page-heading"><div><div class="eyebrow">NORTH PERIMETER <span class="eyebrow-divider">·</span> <span id="today"></span></div><h1>Airspace overview</h1><p>Drone patrol activity and evidence, in one view.</p></div><div class="heading-actions"><label class="button button-secondary upload-button"><svg class="icon"><use href="#i-upload"/></svg><span>Upload video</span><input id="videoFile" type="file" accept="video/mp4,video/quicktime,video/x-msvideo,video/x-matroska,video/webm,video/x-m4v" hidden></label><button class="button button-primary" id="simulate"><span class="button-pulse"></span>Run patrol simulation</button></div></section>
+
+      <section class="model-strip" id="modelStrip" aria-label="Object model status"><span class="model-icon"><svg class="icon"><use href="#i-shield"/></svg></span><div class="model-copy"><b id="detectorTitle">Checking object model…</b><span id="detectorMessage">Loading inference configuration.</span></div><span class="model-chip" id="modelChip">MODEL STATUS</span></section>
+
+      <section class="metric-grid" aria-label="Security metrics">
+        <article class="metric-card"><div class="metric-label"><span>INDEXED FRAMES</span><span class="metric-icon"><svg class="icon"><use href="#i-frames"/></svg></span></div><div class="metric-value" id="mFrames">—</div><div class="metric-caption">Timestamped evidence frames</div></article>
+        <article class="metric-card"><div class="metric-label"><span>OBJECT SIGHTINGS</span><span class="metric-icon"><svg class="icon"><use href="#i-search"/></svg></span></div><div class="metric-value" id="mObjects">—</div><div class="metric-caption">Stored detection observations</div></article>
+        <article class="metric-card"><div class="metric-label"><span>REVIEW EVENTS</span><span class="metric-icon icon-amber"><svg class="icon"><use href="#i-alert"/></svg></span></div><div class="metric-value" id="mEvents">—</div><div class="metric-caption"><span class="review-tag">HUMAN REVIEW</span><span>Rule-based findings</span></div></article>
+        <article class="metric-card telemetry-metric" id="telemetry"><div class="metric-label"><span>DRONE STATUS</span><span class="metric-icon icon-green"><svg class="icon"><use href="#i-signal"/></svg></span></div><div class="metric-value metric-state" id="mDrone">Standby</div><div class="metric-caption"><i class="status-dot"></i><span id="mCoords">No telemetry received</span></div></article>
+      </section>
+
+      <section class="primary-grid">
+        <article class="surface patrol-panel"><div class="section-heading"><div><div class="eyebrow">FLIGHT CONTEXT</div><h2>Patrol position</h2></div><span class="live-pill"><i class="status-dot"></i><span id="feedState">AWAITING TELEMETRY</span></span></div>
+          <div class="patrol-map" role="img" aria-label="Schematic patrol area. Map graphic is illustrative and not a navigational chart."><div class="map-grid"></div><div class="map-road road-one"></div><div class="map-road road-two"></div><div class="map-road road-three"></div><div class="zone zone-one"><span>PERIMETER</span></div><div class="zone zone-two"><span>GATE ZONE</span></div><svg class="patrol-route" viewBox="0 0 700 230" preserveAspectRatio="none" aria-hidden="true"><path d="M93 176 C155 166 163 77 249 93 S349 171 412 121 S526 65 592 91"/><circle cx="93" cy="176" r="4"/><circle cx="249" cy="93" r="4"/><circle cx="412" cy="121" r="4"/></svg><div class="drone-marker"><span class="drone-marker-halo"></span><span class="drone-marker-dot"></span><span class="drone-tooltip">DRONE POSITION</span></div><div class="map-place place-gate"><span class="place-dot"></span>Main gate</div><div class="map-place place-dock"><span class="place-dot dock-dot"></span>Dock A</div><div class="map-coordinates"><svg class="icon"><use href="#i-pin"/></svg><span id="mapCoord">Waiting for GPS position</span></div><span class="map-disclaimer">SCHEMATIC VIEW · NOT FOR NAVIGATION</span></div>
+          <div class="flight-stats"><div><span>ALTITUDE</span><b id="altitude">— <small>m</small></b></div><div><span>GROUND SPEED</span><b id="speed">— <small>m/s</small></b></div><div><span>FLIGHT STATUS</span><b id="flightStatus">Standby</b></div><div><span>DATA SOURCE</span><b id="telemetrySource">—</b></div></div>
+        </article>
+        <article class="surface investigation-panel" id="investigations"><div class="section-heading"><div><div class="eyebrow">THREAT INTELLIGENCE</div><h2>Investigation timeline</h2></div><a class="inline-link" href="#evidence">Evidence <svg class="icon"><use href="#i-arrow"/></svg></a></div><div id="eventList" class="event-list" aria-live="polite" aria-label="Recent security events"></div><section class="object-breakdown" aria-labelledby="mixTitle"><div class="breakdown-heading"><div><span class="eyebrow">OBSERVATION MIX</span><h3 id="mixTitle">Objects in evidence</h3></div><span class="breakdown-total" id="breakdownTotal">— sightings</span></div><div id="objectBreakdown" class="breakdown-grid"></div></section></article>
+      </section>
+
+      <section class="secondary-grid">
+        <article class="surface evidence-panel" id="evidence"><div class="section-heading"><div><div class="eyebrow">SEARCHABLE EVIDENCE</div><h2>Frame intelligence</h2></div><span class="result-count" id="resultCount">Loading frames</span></div><label class="search-box"><svg class="icon"><use href="#i-search"/></svg><span class="sr-only">Search frame evidence</span><input id="searchInput" type="search" placeholder="Search objects, places, or events…"><kbd>/</kbd></label><div class="filter-row" role="group" aria-label="Filter evidence by object"><button class="filter-chip selected" type="button" data-filter="" aria-pressed="true">All frames</button><button class="filter-chip" type="button" data-filter="Car" aria-pressed="false"><svg class="icon"><use href="#i-car"/></svg>Vehicles</button><button class="filter-chip" type="button" data-filter="Person" aria-pressed="false"><svg class="icon"><use href="#i-person"/></svg>People</button><button class="filter-chip" type="button" data-filter="Truck" aria-pressed="false">Trucks</button></div><div class="frame-list" id="frameList" aria-live="polite"></div><div class="list-foot" id="frameFoot">Showing latest indexed observations</div></article>
+
+        <article class="surface assistant-panel" id="assistant"><div class="section-heading"><div><div class="eyebrow">EVIDENCE-GROUNDED AI</div><h2>Security assistant</h2></div><span class="assistant-symbol"><svg class="icon"><use href="#i-spark"/></svg></span></div><div class="assistant-context"><span class="context-indicator"><i class="status-dot"></i>Indexed evidence</span><span id="contextCount">— frames</span></div><div class="chat-messages" id="chatMessages" aria-live="polite" aria-relevant="additions"><div class="chat-entry assistant-entry"><span class="chat-avatar"><svg class="icon"><use href="#i-spark"/></svg></span><div class="chat-content"><b>Aegis analyst</b><p>I can search recorded observations and summarize events. Ask about an object, a time, or an incident.</p></div></div></div><div class="prompt-suggestions"><button type="button">Summarise security incidents</button><button type="button">Show vehicles detected</button><button type="button">What happened at night?</button></div><form id="chatForm" class="chat-form"><label for="chatInput" class="sr-only">Ask about recorded observations</label><input id="chatInput" placeholder="Ask about monitored footage…" autocomplete="off" maxlength="1000"><button type="submit" aria-label="Send question"><svg class="icon"><use href="#i-send"/></svg></button></form><p class="assistant-note">Answers cite stored evidence. Verify findings against source footage.</p></article>
+      </section>
+
+      <section class="surface report-panel" id="reports"><div class="section-heading"><div><div class="eyebrow">SHIFT BRIEFING</div><h2>Security report</h2></div><button class="button button-secondary compact-button" id="generateReport"><svg class="icon"><use href="#i-refresh"/></svg>Generate report</button></div><div class="report-body" id="reportBody"><span class="report-placeholder-icon"><svg class="icon"><use href="#i-report"/></svg></span><p>Build a current summary of detections, review events, and suggested next steps.</p></div></section>
+      <footer class="page-footer"><span>AEGIS SECURITY ANALYST</span><span>LOCAL-FIRST <i>·</i> EVIDENCE-BASED <i>·</i> HUMAN REVIEW</span></footer>
+    </div>
+  </main>
+  <dialog id="frameDialog" class="frame-dialog" aria-labelledby="dialogTitle"><div class="dialog-head"><div><span class="eyebrow">FRAME EVIDENCE</span><h2 id="dialogTitle">Frame details</h2></div><button id="closeDialog" class="icon-button" aria-label="Close frame details"><svg class="icon"><use href="#i-close"/></svg></button></div><div id="dialogContent"></div></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
