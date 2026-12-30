@@ -445,7 +445,7 @@ def simulate(
 def _process_uploaded_video_with_telemetry(target: Path, sid: str):
     """Run real YOLO11n inference and attach simulated flight telemetry to each sampled frame."""
     try:
-        extract_video(target, sid, sample_seconds=2.0, zone="North Access")
+        extract_video(target, sid, sample_seconds=0.8, zone="North Access")
         frames = db.rows("SELECT id, timestamp FROM frames WHERE session_id=? ORDER BY timestamp ASC", (sid,))
         for idx, f in enumerate(frames):
             lat = SITE_LAT + (idx % 6) * 0.00025

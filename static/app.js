@@ -640,8 +640,11 @@ function pollVideoSession(sessionId, labelText) {
           state.sessionId = sessionId;
           state.selectedFrameId = null;
           state.selectedEventId = null;
-          toast(`YOLO11n indexed ${s.frames} snapshots & ${s.events} alert(s)`);
+          toast(`YOLO11n indexed ${s.frames} snapshots & ${s.events} alert(s) — playing`);
           await refreshAllViews();
+          const firstWithObj = state.frames.find(f => f.objects) || state.frames[0];
+          if (firstWithObj) selectHeroFrame(firstWithObj.id);
+          if (!state.playTimer) $('#tlPlay')?.click();
         } else {
           toast(`Video processing failed for ${labelText}`, 4500);
         }
