@@ -12,6 +12,7 @@ const state = {
   telemetry: [],
   site: null,
   pollTimer: null,
+  playTimer: null,
 };
 
 let map = null;
@@ -119,16 +120,20 @@ function drawTacticalBox(canvas, imageUrl, details = [], { showLabel = true } = 
   img.src = imageUrl;
 }
 
-async function selectHeroFrame(frameId, eventId = null) {
+function selectHeroFrame(frameId, eventId = null) {
   if (!frameId) return;
   state.selectedFrameId = frameId;
   if (eventId !== null) state.selectedEventId = eventId;
 
+  const idx = state.frames.findIndex(f => f.id === frameId);
+  if (idx >= 0 && $('#tlCounter')) {
+    $('#tlCounter').textContent = `${idx + 1} / ${state.frames.length}`;
+  }
+
   $$('.tl-node').forEach(n => n.classList.toggle('is-active', n.dataset.frameId === frameId));
   $$('.inbox-card').forEach(c => c.classList.toggle('is-selected', c.dataset.eventId === state.selectedEventId));
 
-  try {
-    const f = await api(`/api/frames/${encodeURIComponent(frameId)}`);
+  api(`/api/frames/${encodeURIComponent(frameId)}`).then(f => {
     $('#hudFeedLabel').textContent = `OPTICAL · ${(f.zone || 'PERIMETER').toUpperCase()}`;
     $('#hudTelemetry').textContent = `ALT ${f.altitude ?? '—'}m · SPD ${f.speed ?? '—'}m/s`;
     $('#hudCoords').textContent = f.latitude != null
@@ -139,12 +144,13 @@ async function selectHeroFrame(frameId, eventId = null) {
     if (f.has_image) {
       drawTacticalBox($('#heroCanvas'), `/api/frames/${encodeURIComponent(frameId)}/image`, f.objects_detail || []);
     }
-    if (map && f.latitude != null && f.longitude != null) {
-      map.panTo([Number(f.latitude), Number(f.longitude)], { animate: true, duration: 0.45 });
+    if (map) {
+      renderMap(state.telemetry, state.events);
+      if (f.latitude != null && f.longitude != null) {
+        map.panTo([Number(f.latitude), Number(f.longitude)], { animate: true, duration: 0.35 });
+      }
     }
-  } catch {
-    // Non-fatal preview error
-  }
+  }).catch(() => {});
 }
 
 async function loadConsole() {
@@ -231,12 +237,14 @@ function renderTimeline(frames = [], events = []) {
   events.forEach(ev => (ev.frame_ids || []).forEach(fid => {
     if (!eventByFrame[fid] || ev.severity === 'high') eventByFrame[fid] = ev;
   }));
+  const idx = frames.findIndex(f => f.id === state.selectedFrameId);
+  if ($('#tlCounter')) $('#tlCounter').textContent = `${idx >= 0 ? idx + 1 : 1} / ${frames.length}`;
   track.innerHTML = frames.map(f => {
     const ev = eventByFrame[f.id];
     const dotClass = ev ? ev.severity : '';
     return `<button type="button" class="tl-node ${f.id === state.selectedFrameId ? 'is-active' : ''}" data-frame-id="${esc(f.id)}">
-      <span class="tl-dot ${dotClass}"></span>
-      <span>${esc(fmtTime(f.timestamp, false))} · ${esc(f.zone || 'Zone')}</span>
+      <span class="tl-node-top"><span class="tl-dot ${dotClass}"></span>${esc(fmtTime(f.timestamp, false))}</span>
+      <span class="tl-node-sub">${esc(f.zone || 'Zone')} · ${esc(f.objects || 'Frame')}</span>
     </button>`;
   }).join('');
 }
@@ -247,39 +255,68 @@ function renderMap(telemetry = [], events = []) {
   const pts = telemetry
     .map(t => ({ lat: Number(t.latitude), lon: Number(t.longitude), alt: t.altitude, speed: t.speed }))
     .filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lon));
-  const fallback = state.site ? [state.site.lat, state.site.lon] : [37.422, -122.084];
+  const fallback = state.site ? [state.site.lat, state.site.lon] : [37.6745, -122.3925];
   const center = pts.length ? [pts[pts.length - 1].lat, pts[pts.length - 1].lon] : fallback;
 
   if (!map) {
     map = L.map(el, { zoomControl: false, attributionControl: false }).setView(center, 16);
-    // Free OpenStreetMap tiles (zero API key, zero watermark) styled dark via CSS filter
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
     mapLayer = L.layerGroup().addTo(map);
   }
   mapLayer.clearLayers();
   const bounds = [];
 
+  // Draw perimeter geofence & individual zone badges aligned with every sample frame
   if (pts.length) {
     const ll = pts.map(p => [p.lat, p.lon]);
-    L.polyline(ll, { color: '#3b82f6', weight: 2.5, dashArray: '5 5', opacity: 0.9 }).addTo(mapLayer);
+    const lats = ll.map(p => p[0]);
+    const lons = ll.map(p => p[1]);
+    const pad = 0.00035;
+    const fence = [
+      [Math.min(...lats) - pad, Math.min(...lons) - pad],
+      [Math.min(...lats) - pad, Math.max(...lons) + pad],
+      [Math.max(...lats) + pad, Math.max(...lons) + pad],
+      [Math.max(...lats) + pad, Math.min(...lons) - pad],
+    ];
+    L.polygon(fence, { color: '#38bdf8', weight: 1.5, dashArray: '6 4', fillColor: '#38bdf8', fillOpacity: 0.05 }).addTo(mapLayer);
+    L.polyline(ll, { color: '#818cf8', weight: 2.5, dashArray: '5 5', opacity: 0.9 }).addTo(mapLayer);
     ll.forEach(c => bounds.push(c));
-    L.circleMarker(ll[0], { radius: 5, color: '#fff', weight: 1.5, fillColor: '#10b981', fillOpacity: 1 })
-      .bindPopup('<b>Dock A</b>').addTo(mapLayer);
-    L.circleMarker(ll[ll.length - 1], { radius: 7, color: '#fff', weight: 2, fillColor: '#3b82f6', fillOpacity: 1 })
-      .bindPopup('<b>Drone Active</b>').addTo(mapLayer);
+
+    // Dock A anchor
+    L.circleMarker(ll[0], { radius: 6, color: '#fff', weight: 1.5, fillColor: '#34d399', fillOpacity: 1 })
+      .bindPopup('<b>Dock A · Home Base</b>').addTo(mapLayer);
   }
 
-  events.filter(e => e.status === 'open').forEach(ev => {
-    const lat = Number(ev.latitude), lon = Number(ev.longitude);
+  // Plot every sample frame's exact zone & highlight the active selected frame!
+  const alertFrameIds = new Set(events.filter(e => e.status === 'open').flatMap(e => e.frame_ids || []));
+  state.frames.forEach(f => {
+    const lat = Number(f.latitude), lon = Number(f.longitude);
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    const isActive = f.id === state.selectedFrameId;
+    const isAlert = alertFrameIds.has(f.id);
+    const color = isActive ? '#38bdf8' : isAlert ? '#fb7185' : '#a78bfa';
+
     L.circleMarker([lat, lon], {
-      radius: ev.severity === 'high' ? 7 : 5, color: '#fff', weight: 1.2,
-      fillColor: ev.severity === 'high' ? '#ef4444' : '#f59e0b', fillOpacity: 0.95,
-    }).bindPopup(`<b>${esc(ev.title)}</b>`).addTo(mapLayer);
+      radius: isActive ? 9 : isAlert ? 7 : 5,
+      color: isActive ? '#ffffff' : color,
+      weight: isActive ? 2.5 : 1.5,
+      fillColor: color,
+      fillOpacity: isActive ? 1 : 0.8,
+    })
+      .bindTooltip(`<span class="zone-label ${isAlert ? 'is-alert' : ''}">${esc(f.zone || 'Zone')}</span>`, {
+        permanent: isActive || isAlert,
+        direction: 'top',
+        offset: [0, -8],
+        className: 'zone-tt-clear',
+      })
+      .on('click', () => selectHeroFrame(f.id))
+      .addTo(mapLayer);
     bounds.push([lat, lon]);
   });
 
-  if (bounds.length > 1) map.fitBounds(bounds, { padding: [20, 20], maxZoom: 17 });
+  if (!state.selectedFrameId && bounds.length > 1) {
+    map.fitBounds(bounds, { padding: [26, 26], maxZoom: 17 });
+  }
 }
 
 function renderChart(series = []) {
@@ -538,3 +575,37 @@ if (typeof window.EventSource !== 'undefined') {
 
 refreshIcons();
 loadConsole();
+
+// Timeline playback controls
+function stepTimeline(dir) {
+  if (!state.frames.length) return;
+  const idx = state.frames.findIndex(f => f.id === state.selectedFrameId);
+  const nextIdx = (idx + dir + state.frames.length) % state.frames.length;
+  selectHeroFrame(state.frames[nextIdx].id);
+}
+
+$('#tlPrev')?.addEventListener('click', () => stepTimeline(-1));
+$('#tlNext')?.addEventListener('click', () => stepTimeline(1));
+$('#tlPlay')?.addEventListener('click', () => {
+  const btn = $('#tlPlay');
+  if (state.playTimer) {
+    clearInterval(state.playTimer);
+    state.playTimer = null;
+    btn.classList.remove('is-playing');
+    btn.innerHTML = '<i data-lucide="play" class="ic-emerald"></i>';
+    refreshIcons();
+  } else {
+    btn.classList.add('is-playing');
+    btn.innerHTML = '<i data-lucide="pause"></i>';
+    refreshIcons();
+    state.playTimer = setInterval(() => stepTimeline(1), 2200);
+  }
+});
+
+// Vibrant Midnight Indigo <-> Light Slate theme switcher
+$('#themeBtn')?.addEventListener('click', () => {
+  const root = document.documentElement;
+  const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+  root.setAttribute('data-theme', next);
+  toast(next === 'light' ? 'Light theme active' : 'Midnight theme active');
+});
