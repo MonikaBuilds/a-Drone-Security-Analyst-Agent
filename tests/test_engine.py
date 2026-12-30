@@ -37,7 +37,7 @@ class EngineTests(unittest.TestCase):
 
     def test_demo_evidence_and_investigation_are_labelled(self):
         seed_demo()
-        self.assertEqual(db.row("SELECT COUNT(*) n FROM frames")["n"], 5)
+        self.assertEqual(db.row("SELECT COUNT(*) n FROM frames")["n"], 7)
         event = db.row("SELECT * FROM events WHERE session_id='demo-session' AND kind='repeated_sighting'")
         self.assertEqual(event["source"], "simulated")
         self.assertIn("Review frames to confirm authorized access", event["detail"])
@@ -122,10 +122,11 @@ class EngineTests(unittest.TestCase):
         obj_reply = answer_question("What objects were in the video?", all_frames, all_events, counts)
         self.assertIn("Car (3)", obj_reply["answer"])
         self.assertIn("Truck (1)", obj_reply["answer"])
-        self.assertIn("Person (1)", obj_reply["answer"])
+        self.assertIn("Person (2)", obj_reply["answer"])
+        self.assertIn("Motorcycle (1)", obj_reply["answer"])
 
         summary = generate_one_sentence_summary(all_frames, counts, all_events)
-        self.assertIn("5 indexed frame(s)", summary["summary"])
+        self.assertIn("7 indexed frame(s)", summary["summary"])
 
 
 if __name__ == "__main__":
