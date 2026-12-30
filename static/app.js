@@ -470,8 +470,9 @@ function renderMap(telemetry = [], events = []) {
   // Plot every sample frame's exact zone & highlight the active selected frame!
   const alertFrameIds = new Set(events.filter(e => e.status === 'open').flatMap(e => e.frame_ids || []));
   state.frames.forEach(f => {
+    if (f.latitude == null || f.longitude == null) return;
     const lat = Number(f.latitude), lon = Number(f.longitude);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || (Math.abs(lat) < 0.001 && Math.abs(lon) < 0.001)) return;
     const isActive = f.id === state.selectedFrameId;
     const isAlert = alertFrameIds.has(f.id);
     const color = isActive ? '#38bdf8' : isAlert ? '#fb7185' : '#a78bfa';
