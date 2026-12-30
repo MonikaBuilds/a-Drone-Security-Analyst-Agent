@@ -88,7 +88,7 @@ def extract_video(path: Path, session_id: str, sample_seconds: float = 2.0, zone
                 )
                 found = []
                 if model:
-                    results = model.predict(image, conf=0.18, verbose=False)[0]
+                    results = model.predict(image, conf=0.12, imgsz=960, verbose=False)[0]
                     names = results.names
                     dets = []
                     # Filter to security-relevant COCO classes to reduce nadir domain-shift false positives
