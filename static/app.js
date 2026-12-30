@@ -698,6 +698,15 @@ $('#searchInput').addEventListener('input', () => { clearTimeout(searchTimer); s
 ['#objectFilter', '#eventFilter'].forEach(s => $(s).addEventListener('change', loadEvidence));
 $('#clearFilters').addEventListener('click', () => { $('#searchInput').value = ''; $('#objectFilter').value = ''; $('#eventFilter').value = ''; loadEvidence(); });
 $('#chatForm').addEventListener('submit', e => { e.preventDefault(); sendChat($('#chatInput').value); });
+$('#openAiDrawer')?.addEventListener('click', () => {
+  $('#aiDrawer').hidden = false;
+  refreshIcons();
+  $('#chatInput')?.focus();
+});
+$('#closeAiDrawer')?.addEventListener('click', () => { $('#aiDrawer').hidden = true; });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#aiDrawer').hidden) $('#aiDrawer').hidden = true;
+});
 
 $('#videoFile').addEventListener('change', async e => {
   const file = e.target.files?.[0];

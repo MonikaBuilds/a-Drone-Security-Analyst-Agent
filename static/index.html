@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <link rel="stylesheet" href="/static/app.css?v=12">
+  <link rel="stylesheet" href="/static/app.css?v=14">
 </head>
 <body>
   <div class="app">
@@ -68,7 +68,10 @@
         <div class="console-main">
           <div class="console-head">
             <h1 id="siteTitle">North Perimeter</h1>
-            <span class="status-line"><span class="dot"></span><span id="dockState">Dock A · Active</span></span>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <span class="status-line"><span class="dot"></span><span id="dockState">Dock A · Active</span></span>
+              <button type="button" id="openAiDrawer" class="btn btn-dark btn-sm"><i data-lucide="sparkles"></i> Ask Aegis</button>
+            </div>
           </div>
 
           <div class="hero-frame">
@@ -115,34 +118,39 @@
           </div>
         </div>
 
-        <!-- Clean Right Rail: Alerts + Inline AI Analyst (Zero Overlap) -->
+        <!-- Spacious Right Rail: Alerts Only (Zero Cramping) -->
         <aside class="console-rail">
           <div class="rail-section-head"><span>Alerts</span><span id="inboxCount">0 open</span></div>
           <div id="inboxList" class="inbox-list"></div>
-
-          <div class="inline-ai">
-            <div class="rail-section-head"><span>Aegis Analyst</span><span>Grounded</span></div>
-            <div id="chatStream" class="chat-stream">
-              <div class="chat-msg assistant">
-                <strong>Assistant</strong>
-                Ask about objects, alerts, telemetry, or a one-sentence summary.
-              </div>
-            </div>
-            <div class="ai-compose">
-              <div class="prompt-pills">
-                <button type="button" data-prompt="What objects were in the video?">Objects seen</button>
-                <button type="button" data-prompt="Give me a one-sentence summary">Summary</button>
-                <button type="button" data-prompt="What happened at midnight?">After-hours</button>
-              </div>
-              <form id="chatForm" style="display:flex;gap:6px;">
-                <input id="chatInput" type="text" class="input" style="flex:1;" placeholder="Ask about this patrol…">
-                <button type="submit" class="btn btn-dark">Ask</button>
-              </form>
-            </div>
-          </div>
         </aside>
       </div>
     </section>
+
+    <!-- Slide-over Linear Minimal AI Drawer (Zero Overlap) -->
+    <aside id="aiDrawer" class="ai-drawer" hidden aria-label="Aegis AI Analyst">
+      <div class="ai-drawer-head">
+        <span style="display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:13px;"><i data-lucide="sparkles"></i> Aegis Analyst</span>
+        <button type="button" id="closeAiDrawer" class="icon-btn" aria-label="Close assistant"><i data-lucide="x"></i></button>
+      </div>
+      <div id="chatStream" class="chat-stream">
+        <div class="chat-msg assistant">
+          <strong>Assistant</strong>
+          Ask about objects spotted, after-hours alerts, telemetry anomalies, or request a one-sentence summary of this patrol.
+        </div>
+      </div>
+      <div class="ai-compose">
+        <div class="prompt-pills">
+          <button type="button" data-prompt="What objects were in the video?">Objects seen</button>
+          <button type="button" data-prompt="Give me a one-sentence summary">Summary</button>
+          <button type="button" data-prompt="What happened at midnight?">After-hours</button>
+          <button type="button" data-prompt="Any telemetry anomalies?">Telemetry</button>
+        </div>
+        <form id="chatForm" style="display:flex;gap:6px;">
+          <input id="chatInput" type="text" class="input" style="flex:1;" placeholder="Ask about this patrol…">
+          <button type="submit" class="btn btn-dark">Ask</button>
+        </form>
+      </div>
+    </aside>
 
     <!-- 2. ALERTS -->
     <section id="view-alerts" class="view">
@@ -213,6 +221,6 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" crossorigin="" defer></script>
-  <script src="/static/app.js?v=13" defer></script>
+  <script src="/static/app.js?v=14" defer></script>
 </body>
 </html>
