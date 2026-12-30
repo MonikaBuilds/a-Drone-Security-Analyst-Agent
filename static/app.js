@@ -252,8 +252,8 @@ function renderMap(telemetry = [], events = []) {
 
   if (!map) {
     map = L.map(el, { zoomControl: false, attributionControl: false }).setView(center, 16);
-    // Free CartoDB Dark Matter tiles (no API key!)
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19 }).addTo(map);
+    // Free OpenStreetMap tiles (zero API key, zero watermark) styled dark via CSS filter
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
     mapLayer = L.layerGroup().addTo(map);
   }
   mapLayer.clearLayers();

@@ -175,6 +175,7 @@ svg.lucide { width: 17px; height: 17px; stroke-width: 1.75; flex: none; }
 }
 .panel-head small { font-family: var(--mono); font-size: 10px; color: var(--text-3); font-weight: 500; }
 .map-canvas { flex: 1; min-height: 120px; width: 100%; background: #0b0f17; }
+.map-canvas .leaflet-tile-pane { filter: invert(100%) hue-rotate(180deg) brightness(90%) contrast(92%) saturate(0.65); }
 .chart-wrap { flex: 1; min-height: 120px; padding: 8px 10px; position: relative; }
 
 /* Alert Inbox Rail */
@@ -222,9 +223,9 @@ svg.lucide { width: 17px; height: 17px; stroke-width: 1.75; flex: none; }
   background: rgba(255, 255, 255, 0.1); z-index: 0;
 }
 .tl-node {
-  position: relative; z-index: 1; flex: 1; min-width: 96px;
+  position: relative; z-index: 1; flex: 1 0 auto; white-space: nowrap;
   display: inline-flex; align-items: center; gap: 6px;
-  height: 28px; padding: 0 9px; border-radius: 6px;
+  height: 28px; padding: 0 10px; border-radius: 6px;
   background: var(--panel-2); border: 1px solid var(--border);
   font-family: var(--mono); font-size: 10px; color: var(--text-2); cursor: pointer;
 }
