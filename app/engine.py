@@ -91,8 +91,12 @@ def extract_video(path: Path, session_id: str, sample_seconds: float = 2.0, zone
                     results = model.predict(image, verbose=False)[0]
                     names = results.names
                     dets = []
+                    # Filter to security-relevant COCO classes to reduce nadir domain-shift false positives
+                    security_classes = {"person", "car", "truck", "bus", "motorcycle", "bicycle"}
                     for box in results.boxes:
                         label = names[int(box.cls[0])]
+                        if label.lower() not in security_classes:
+                            continue
                         confidence = float(box.conf[0])
                         bbox = [round(float(x), 2) for x in box.xyxy[0].tolist()]
                         dets.append({"label": label, "confidence": confidence, "bbox": bbox})

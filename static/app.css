@@ -165,6 +165,15 @@ svg.lucide { width: 17px; height: 17px; stroke-width: 1.9; flex: none; }
   background: linear-gradient(135deg, #0ea5e9, #6366f1);
   border-color: transparent; color: #fff;
 }
+.select-wrap { position: relative; display: inline-flex; align-items: center; }
+.select-clean {
+  appearance: none; -webkit-appearance: none;
+  padding-right: 28px; cursor: pointer;
+}
+.select-chevron {
+  position: absolute; right: 9px; pointer-events: none;
+  width: 14px !important; height: 14px !important;
+}
 .select, .input {
   height: 32px; padding: 0 10px; border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong); background: var(--panel-2);
