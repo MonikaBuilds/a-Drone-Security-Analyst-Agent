@@ -289,6 +289,7 @@ function populateSessions(sessions = []) {
   }
   const current = sessions.find(s => s.id === state.sessionId);
   if (label) label.textContent = current ? current.name : 'Select patrol';
+  if ($('#aiContextName')) $('#aiContextName').textContent = current ? current.name : 'Active patrol';
   menu.innerHTML = sessions.map(s =>
     `<button type="button" class="menu-item" data-pick-session="${esc(s.id)}"><b>${esc(s.name)}</b><span>${esc(s.source === 'uploaded_video' ? 'Real YOLO11n video run' : 'Sample patrol')}</span></button>`
   ).join('');
@@ -575,16 +576,90 @@ async function openModal(frameId) {
   }
 }
 
+const TOOL_LABELS = {
+  count_objects: 'Object counts',
+  list_events: 'Alert log',
+  search_frames: 'Frame search',
+  get_telemetry_summary: 'Telemetry readings',
+};
+
+function renderAiWelcome() {
+  const stream = $('#chatStream');
+  if (!stream) return;
+  const current = (state.sessions || []).find(s => s.id === state.sessionId);
+  const patrolName = current ? current.name : 'this patrol';
+  stream.innerHTML = `
+    <div class="ai-welcome">
+      <div class="ai-welcome-hero">
+        <div class="ai-welcome-icon"><i data-lucide="sparkles"></i></div>
+        <h3>Ask anything about this patrol</h3>
+        <p>Instant answers grounded in frames, detections, alerts, and telemetry from <b>${esc(patrolName)}</b>.</p>
+      </div>
+      <div class="ai-starter-grid">
+        <button type="button" class="ai-starter-card" data-prompt="What objects were in the video?">
+          <span class="ai-starter-ic blue"><i data-lucide="scan-search"></i></span>
+          <span class="ai-starter-copy"><b>Objects seen</b><span>Count people &amp; vehicles</span></span>
+        </button>
+        <button type="button" class="ai-starter-card" data-prompt="Give me a one-sentence summary">
+          <span class="ai-starter-ic indigo"><i data-lucide="file-text"></i></span>
+          <span class="ai-starter-copy"><b>Shift summary</b><span>One-sentence briefing</span></span>
+        </button>
+        <button type="button" class="ai-starter-card" data-prompt="What happened at midnight?">
+          <span class="ai-starter-ic rose"><i data-lucide="moon"></i></span>
+          <span class="ai-starter-copy"><b>After-hours</b><span>Check midnight alerts</span></span>
+        </button>
+        <button type="button" class="ai-starter-card" data-prompt="Any telemetry anomalies?">
+          <span class="ai-starter-ic emerald"><i data-lucide="activity"></i></span>
+          <span class="ai-starter-copy"><b>Telemetry</b><span>Altitude &amp; speed check</span></span>
+        </button>
+      </div>
+    </div>`;
+  if ($('#aiQuickChips')) $('#aiQuickChips').hidden = true;
+  refreshIcons();
+}
+
+function openAiDrawer() {
+  const drawer = $('#aiDrawer');
+  const backdrop = $('#aiBackdrop');
+  if (!drawer) return;
+  if (!$('#chatStream').children.length) renderAiWelcome();
+  drawer.hidden = false;
+  if (backdrop) backdrop.hidden = false;
+  requestAnimationFrame(() => {
+    drawer.classList.add('is-open');
+    backdrop?.classList.add('is-open');
+  });
+  refreshIcons();
+  setTimeout(() => $('#chatInput')?.focus(), 120);
+}
+
+function closeAiDrawer() {
+  const drawer = $('#aiDrawer');
+  const backdrop = $('#aiBackdrop');
+  if (!drawer || drawer.hidden) return;
+  drawer.classList.remove('is-open');
+  backdrop?.classList.remove('is-open');
+  setTimeout(() => {
+    drawer.hidden = true;
+    if (backdrop) backdrop.hidden = true;
+  }, 220);
+}
+
 async function sendChat(question) {
   const clean = question.trim();
   if (!clean) return;
   const stream = $('#chatStream');
-  stream.insertAdjacentHTML('beforeend', `<div class="chat-msg user"><strong>Operator</strong>${esc(clean)}</div>`);
-  const pending = document.createElement('div');
-  pending.className = 'chat-msg assistant';
-  pending.innerHTML = '<strong>Aegis Analyst</strong>Analyzing patrol index…';
-  stream.appendChild(pending);
+  const welcome = stream.querySelector('.ai-welcome');
+  if (welcome) welcome.remove();
+  if ($('#aiQuickChips')) $('#aiQuickChips').hidden = false;
+
+  stream.insertAdjacentHTML('beforeend', `<div class="chat-row user"><div class="chat-msg user">${esc(clean)}</div></div>`);
+  const pendingRow = document.createElement('div');
+  pendingRow.className = 'chat-row assistant';
+  pendingRow.innerHTML = `<div class="chat-msg assistant"><div class="chat-msg-head"><span class="chat-sender"><span class="chat-sender-dot"><i data-lucide="sparkles"></i></span>Aegis Analyst</span></div><div class="ai-typing" aria-label="Thinking"><span></span><span></span><span></span></div></div>`;
+  stream.appendChild(pendingRow);
   $('#chatInput').value = '';
+  refreshIcons();
   stream.scrollTop = stream.scrollHeight;
 
   try {
@@ -592,16 +667,45 @@ async function sendChat(question) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ question: clean, session_id: state.sessionId }),
     });
-    const chips = (res.evidence || []).slice(0, 5).map(e =>
-      `<button type="button" class="ev-chip" data-open-modal="${esc(e.frame_id)}">${esc(fmtTime(e.timestamp, false))} · ${esc(e.zone || 'Zone')} · ${esc(e.objects || 'Frame')}</button>`
-    ).join('');
-    const trace = (res.trace || []).length
-      ? `<details class="trace-box"><summary>Reasoning trace (${res.trace.length} tool call${res.trace.length === 1 ? '' : 's'})</summary>${res.trace.map(t => `<div>→ ${esc(t.tool)} (${t.results} results)</div>`).join('')}</details>`
+    const evList = (res.evidence || []).slice(0, 4);
+    const evCards = evList.length
+      ? `<div class="ai-evidence-wrap"><div class="ai-section-label"><i data-lucide="images"></i>Supporting frames (${res.evidence.length})</div><div class="ai-ev-strip">${evList.map(e => `
+          <button type="button" class="ai-ev-card" data-open-modal="${esc(e.frame_id)}" title="Open annotated frame">
+            <div class="ai-ev-thumb">
+              <img src="/api/frames/${encodeURIComponent(e.frame_id)}/image" alt="${esc(e.objects || 'Frame')}" loading="lazy" onerror="this.style.display='none'">
+              <span class="ai-ev-time">${esc(fmtTime(e.timestamp, false))}</span>
+            </div>
+            <div class="ai-ev-meta">
+              <b>${esc(e.objects || 'Patrol frame')}</b>
+              <span>${esc(e.zone || 'Perimeter')}</span>
+            </div>
+          </button>`).join('')}</div></div>`
       : '';
-    pending.innerHTML = `<strong>Aegis Analyst</strong>${esc(res.answer)}${chips ? `<div class="chip-row">${chips}</div>` : ''}${trace}`;
+    const alertsHtml = (res.events || []).length
+      ? `<div class="ai-events-list">${res.events.slice(0, 3).map(ev => {
+          const sev = ['high', 'medium', 'low'].includes(ev.severity) ? ev.severity : 'medium';
+          return `<div class="ai-ev-alert"><b title="${esc(ev.title)}">${esc(ev.title)}</b><span class="sev sev-${sev}">${sev}</span></div>`;
+        }).join('')}</div>`
+      : '';
+    const sourcesHtml = (res.trace || []).length
+      ? `<details class="trace-box"><summary><i data-lucide="database" style="width:11px;height:11px;"></i>View ${res.trace.length} verified source${res.trace.length === 1 ? '' : 's'}</summary><div class="trace-list">${res.trace.map(t => `<span class="trace-pill">${esc(TOOL_LABELS[t.tool] || t.tool)} · ${t.results}</span>`).join('')}</div></details>`
+      : '';
+    const answerEncoded = esc(res.answer);
+    pendingRow.innerHTML = `
+      <div class="chat-msg assistant">
+        <div class="chat-msg-head">
+          <span class="chat-sender"><span class="chat-sender-dot"><i data-lucide="sparkles"></i></span>Aegis Analyst</span>
+          <button type="button" class="chat-copy-btn" data-copy-text="${answerEncoded}" title="Copy answer"><i data-lucide="copy"></i> Copy</button>
+        </div>
+        <div class="chat-answer">${answerEncoded}</div>
+        ${alertsHtml}
+        ${evCards}
+        ${sourcesHtml}
+      </div>`;
   } catch (err) {
-    pending.innerHTML = `<strong>Aegis Analyst</strong>Error: ${esc(err.message)}`;
+    pendingRow.innerHTML = `<div class="chat-msg assistant"><div class="chat-msg-head"><span class="chat-sender"><span class="chat-sender-dot"><i data-lucide="sparkles"></i></span>Aegis Analyst</span></div><div class="chat-answer" style="color:var(--danger);">Could not analyze right now: ${esc(err.message)}</div></div>`;
   }
+  refreshIcons();
   stream.scrollTop = stream.scrollHeight;
 }
 
@@ -672,6 +776,22 @@ document.addEventListener('click', async e => {
     return;
   }
 
+  const copyBtn = e.target.closest('[data-copy-text]');
+  if (copyBtn) {
+    try {
+      await navigator.clipboard.writeText(copyBtn.dataset.copyText);
+      copyBtn.classList.add('is-copied');
+      copyBtn.innerHTML = '<i data-lucide="check"></i> Copied';
+      refreshIcons();
+      setTimeout(() => {
+        copyBtn.classList.remove('is-copied');
+        copyBtn.innerHTML = '<i data-lucide="copy"></i> Copy';
+        refreshIcons();
+      }, 1500);
+    } catch {}
+    return;
+  }
+
   const promptBtn = e.target.closest('[data-prompt]');
   if (promptBtn) { sendChat(promptBtn.dataset.prompt); return; }
 
@@ -725,14 +845,12 @@ $('#searchInput').addEventListener('input', () => { clearTimeout(searchTimer); s
 ['#objectFilter', '#eventFilter'].forEach(s => $(s).addEventListener('change', loadEvidence));
 $('#clearFilters').addEventListener('click', () => { $('#searchInput').value = ''; $('#objectFilter').value = ''; $('#eventFilter').value = ''; loadEvidence(); });
 $('#chatForm').addEventListener('submit', e => { e.preventDefault(); sendChat($('#chatInput').value); });
-$('#openAiDrawer')?.addEventListener('click', () => {
-  $('#aiDrawer').hidden = false;
-  refreshIcons();
-  $('#chatInput')?.focus();
-});
-$('#closeAiDrawer')?.addEventListener('click', () => { $('#aiDrawer').hidden = true; });
+$('#openAiDrawer')?.addEventListener('click', openAiDrawer);
+$('#closeAiDrawer')?.addEventListener('click', closeAiDrawer);
+$('#aiBackdrop')?.addEventListener('click', closeAiDrawer);
+$('#clearChatBtn')?.addEventListener('click', renderAiWelcome);
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !$('#aiDrawer').hidden) $('#aiDrawer').hidden = true;
+  if (e.key === 'Escape' && !$('#aiDrawer').hidden) closeAiDrawer();
 });
 
 $('#videoFile').addEventListener('change', async e => {
