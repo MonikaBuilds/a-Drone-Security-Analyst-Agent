@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <link rel="stylesheet" href="/static/app.css?v=17">
+  <link rel="stylesheet" href="/static/app.css?v=18">
 </head>
 <body>
   <div class="app">
@@ -133,29 +133,35 @@
       </div>
     </section>
 
-    <!-- Slide-over Linear Minimal AI Drawer (Zero Overlap) -->
-    <aside id="aiDrawer" class="ai-drawer" hidden aria-label="Aegis AI Analyst">
+    <!-- Slide-over Linear Minimal AI Drawer -->
+    <div id="aiBackdrop" class="ai-backdrop" hidden></div>
+    <aside id="aiDrawer" class="ai-drawer" hidden aria-label="Aegis Analyst">
       <div class="ai-drawer-head">
-        <span style="display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:13px;"><i data-lucide="sparkles"></i> Aegis Analyst</span>
-        <button type="button" id="closeAiDrawer" class="icon-btn" aria-label="Close assistant"><i data-lucide="x"></i></button>
-      </div>
-      <div id="chatStream" class="chat-stream">
-        <div class="chat-msg assistant">
-          <strong>Assistant</strong>
-          Ask about objects spotted, after-hours alerts, telemetry anomalies, or request a one-sentence summary of this patrol.
+        <div class="ai-head-left">
+          <span class="ai-avatar-badge"><i data-lucide="sparkles"></i></span>
+          <div class="ai-head-text">
+            <div class="ai-head-title">Aegis Analyst</div>
+            <div class="ai-context-pill" id="aiContextPill"><span class="ai-live-dot"></span><span id="aiContextName">North Perimeter · Demo</span></div>
+          </div>
+        </div>
+        <div class="ai-head-actions">
+          <button type="button" id="clearChatBtn" class="icon-btn ai-icon-btn" title="New conversation" aria-label="Clear chat"><i data-lucide="rotate-ccw"></i></button>
+          <button type="button" id="closeAiDrawer" class="icon-btn ai-icon-btn" title="Close (Esc)" aria-label="Close assistant"><i data-lucide="x"></i></button>
         </div>
       </div>
+      <div id="chatStream" class="chat-stream"></div>
       <div class="ai-compose">
-        <div class="prompt-pills">
+        <div id="aiQuickChips" class="prompt-pills" hidden>
           <button type="button" data-prompt="What objects were in the video?">Objects seen</button>
           <button type="button" data-prompt="Give me a one-sentence summary">Summary</button>
           <button type="button" data-prompt="What happened at midnight?">After-hours</button>
           <button type="button" data-prompt="Any telemetry anomalies?">Telemetry</button>
         </div>
-        <form id="chatForm" style="display:flex;gap:6px;">
-          <input id="chatInput" type="text" class="input" style="flex:1;" placeholder="Ask about this patrol…">
-          <button type="submit" class="btn btn-dark">Ask</button>
+        <form id="chatForm" class="ai-composer-box">
+          <input id="chatInput" type="text" class="ai-composer-input" placeholder="Ask about this patrol…" autocomplete="off">
+          <button type="submit" class="ai-send-btn" aria-label="Send message" title="Send"><i data-lucide="arrow-up"></i></button>
         </form>
+        <div class="ai-footnote"><i data-lucide="shield-check"></i><span>Grounded in verified patrol frames &amp; alerts · Local SQLite</span></div>
       </div>
     </aside>
 
@@ -228,6 +234,6 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" crossorigin="" defer></script>
-  <script src="/static/app.js?v=20" defer></script>
+  <script src="/static/app.js?v=21" defer></script>
 </body>
 </html>
