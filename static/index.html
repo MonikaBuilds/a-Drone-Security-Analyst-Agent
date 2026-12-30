@@ -49,9 +49,12 @@
           <span class="live-pill"><span class="live-dot"></span><span id="dockState">DOCK-A ACTIVE</span></span>
         </div>
         <div class="top-right">
-          <select id="sessionSelect" class="select" aria-label="Select patrol">
-            <option value="">All patrols</option>
-          </select>
+          <div class="select-wrap">
+            <select id="sessionSelect" class="select select-clean" aria-label="Select patrol">
+              <option value="">All patrols</option>
+            </select>
+            <i data-lucide="chevron-down" class="select-chevron ic-cyan"></i>
+          </div>
           <label class="btn btn-primary" role="button">
             <i data-lucide="upload"></i> Upload video
             <input id="videoFile" type="file" accept="video/mp4,video/quicktime,video/x-msvideo,video/x-matroska,video/webm,video/x-m4v" hidden>
