@@ -178,6 +178,22 @@ svg.lucide { width: 15px; height: 15px; stroke-width: 1.75; flex: none; }
 .zone-label.is-alert { border-color: var(--danger); color: var(--danger); background: var(--danger-soft); }
 .zone-tt-clear { background: transparent; border: 0; box-shadow: none; padding: 0; }
 .zone-tt-clear::before { display: none; }
+.live-drone-icon { background: transparent; border: 0; }
+.live-drone-wrap { position: relative; width: 28px; height: 28px; display: grid; place-items: center; }
+.live-drone-core {
+  width: 13px; height: 13px; border-radius: 50%;
+  background: #2563eb; border: 2.5px solid #fff;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.6); z-index: 2;
+}
+.live-drone-pulse {
+  position: absolute; inset: 0; border-radius: 50%;
+  background: rgba(37, 99, 235, 0.35);
+  animation: droneRadar 1.5s ease-out infinite;
+}
+@keyframes droneRadar {
+  0% { transform: scale(0.45); opacity: 0.9; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
 .chart-wrap { flex: 1; min-height: 130px; padding: 8px 10px; position: relative; }
 
 /* Right Rail: Alerts + Inline AI Analyst */

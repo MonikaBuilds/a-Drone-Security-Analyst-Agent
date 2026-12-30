@@ -20,6 +20,7 @@ const state = {
 let map = null;
 let mapLayer = null;
 let droneMarker = null;
+let liveTrail = null;
 let _lastMapFrameId = null;
 let chart = null;
 let toastTimer = null;
@@ -441,6 +442,7 @@ function renderMap(telemetry = [], events = []) {
   }
   mapLayer.clearLayers();
   droneMarker = null;
+  liveTrail = null;
   _lastMapFrameId = null;
   const bounds = [];
 
@@ -1093,20 +1095,50 @@ function syncVideoOverlay() {
     }
   }
   preloadNeighbors(idx);
-  // Sync live drone marker on Perimeter Map without rebuilding layers (zero lag)
-  if (map && f.id !== _lastMapFrameId && f.latitude != null && f.longitude != null) {
+  // Sync live drone radar pin, growing flown trail & telemetry cursor (zero lag)
+  if (f.id !== _lastMapFrameId) {
     _lastMapFrameId = f.id;
-    const lat = Number(f.latitude), lon = Number(f.longitude);
-    if (Number.isFinite(lat) && Number.isFinite(lon)) {
+    // Live trail of flown valid GPS frames up to current idx
+    const trailPts = [];
+    for (let i = 0; i <= idx; i++) {
+      const fr = state.frames[i];
+      const tlat = Number(fr?.latitude), tlon = Number(fr?.longitude);
+      if (fr?.latitude != null && Number.isFinite(tlat) && Number.isFinite(tlon) && (Math.abs(tlat) > 0.001 || Math.abs(tlon) > 0.001)) {
+        trailPts.push([tlat, tlon]);
+      }
+    }
+    if (map && trailPts.length) {
+      const [lat, lon] = trailPts[trailPts.length - 1];
+      if (!liveTrail) {
+        liveTrail = L.polyline(trailPts, { color: '#2563eb', weight: 3.5, opacity: 0.9 }).addTo(mapLayer);
+      } else {
+        liveTrail.setLatLngs(trailPts);
+      }
       if (!droneMarker) {
-        droneMarker = L.circleMarker([lat, lon], {
-          radius: 9, color: '#ffffff', weight: 2.5, fillColor: '#2563eb', fillOpacity: 1,
+        droneMarker = L.marker([lat, lon], {
+          zIndexOffset: 1000,
+          icon: L.divIcon({
+            className: 'live-drone-icon',
+            html: '<div class="live-drone-wrap"><span class="live-drone-pulse"></span><span class="live-drone-core"></span></div>',
+            iconSize: [28, 28],
+            iconAnchor: [14, 14],
+          }),
         }).addTo(mapLayer);
       } else {
         droneMarker.setLatLng([lat, lon]);
       }
-      droneMarker.bringToFront();
-      map.panTo([lat, lon], { animate: true, duration: 0.25 });
+      map.panTo([lat, lon], { animate: true, duration: 0.3 });
+    }
+    // Highlight active point on Flight telemetry chart
+    if (chart && chart.data?.datasets?.length >= 2) {
+      const n = chart.data.labels.length;
+      const chartIdx = state.frames.length > 1 ? Math.round((idx / (state.frames.length - 1)) * (n - 1)) : 0;
+      const radii = Array.from({ length: n }, (_, k) => (k === chartIdx ? 6 : 2));
+      chart.data.datasets[0].pointRadius = radii;
+      chart.data.datasets[1].pointRadius = radii;
+      chart.data.datasets[0].pointBackgroundColor = Array.from({ length: n }, (_, k) => (k === chartIdx ? '#2563eb' : '#09090b'));
+      chart.data.datasets[1].pointBackgroundColor = Array.from({ length: n }, (_, k) => (k === chartIdx ? '#2563eb' : '#10b981'));
+      chart.update('none');
     }
   }
   $$('.tl-tick').forEach(n => n.classList.toggle('is-active', n.dataset.frameId === f.id));
