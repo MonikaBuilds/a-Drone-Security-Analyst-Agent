@@ -20,6 +20,8 @@ const state = {
 let map = null;
 let mapLayer = null;
 let droneMarker = null;
+let dockVector = null;
+let dockLatLon = null;
 let liveTrail = null;
 let _lastMapFrameId = null;
 let chart = null;
@@ -455,6 +457,8 @@ function renderMap(telemetry = [], events = []) {
   }
   mapLayer.clearLayers();
   droneMarker = null;
+  dockVector = null;
+  dockLatLon = null;
   liveTrail = null;
   _lastMapFrameId = null;
   const bounds = [];
@@ -473,13 +477,20 @@ function renderMap(telemetry = [], events = []) {
       [Math.max(...lats) + pad, Math.max(...lons) + pad],
       [Math.max(...lats) + pad, Math.min(...lons) - pad],
     ];
-    L.polygon(fence, { color: '#2563eb', weight: 1.5, dashArray: '6 5', fillColor: '#2563eb', fillOpacity: 0.05 }).addTo(mapLayer);
+    L.polygon(fence, { color: '#2563eb', weight: 1.5, dashArray: '6 5', fillColor: '#2563eb', fillOpacity: 0.06 }).addTo(mapLayer);
+    // Single clean geofence zone badge at top-center
+    const zoneName = (state.frames[0]?.zone || state.site?.name || 'PERIMETER').toUpperCase();
+    L.marker([Math.max(...lats) + pad, (Math.min(...lons) + Math.max(...lons)) / 2], {
+      interactive: false,
+      icon: L.divIcon({ className: 'zone-tt-clear', html: `<span class="zone-fence-tag">${esc(zoneName)}</span>`, iconAnchor: [48, 12] }),
+    }).addTo(mapLayer);
     if (!isDense) {
       L.polyline(ll, { color: '#818cf8', weight: 2, dashArray: '5 5', opacity: 0.75 }).addTo(mapLayer);
     }
     ll.forEach(c => bounds.push(c));
 
-    // Dock A anchor
+    // Dock A anchor + clean label
+    dockLatLon = ll[0];
     L.circleMarker(ll[0], { radius: 6, color: '#fff', weight: 2, fillColor: '#10b981', fillOpacity: 1 })
       .bindPopup('<b>Dock A · Home Base</b>').addTo(mapLayer);
   }
@@ -1144,6 +1155,15 @@ function syncVideoOverlay() {
       } else {
         droneMarker.setLatLng([lat, lon]);
       }
+      if (dockLatLon) {
+        if (!dockVector) {
+          dockVector = L.polyline([dockLatLon, [lat, lon]], { color: '#2563eb', weight: 1.5, dashArray: '4 4', opacity: 0.65 }).addTo(mapLayer);
+        } else {
+          dockVector.setLatLngs([dockLatLon, [lat, lon]]);
+        }
+      }
+      const badge = $('#mapLiveBadge');
+      if (badge) badge.textContent = `${f.zone || 'Zone'} · ${f.altitude ?? '—'}m · ${f.speed ?? '—'} m/s`;
       map.panTo([lat, lon], { animate: true, duration: 0.35 });
     }
     // Highlight active point on Flight telemetry chart
