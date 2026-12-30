@@ -405,7 +405,7 @@ def simulate(
             con.execute("DELETE FROM sessions WHERE id=?", (sid,))
             con.execute(
                 "INSERT INTO sessions(id,name,source,started_at,status) VALUES(?,?,?,?,?)",
-                (sid, "Mixed Patrol · Person, Car & Bike", "uploaded_video", now_iso(), "processing"),
+                (sid, "VisDrone Aerial · Moving Drone", "uploaded_video", now_iso(), "processing"),
             )
         background_tasks.add_task(_process_uploaded_video_with_telemetry, target, sid)
         return {"session_id": sid, "scenario": scenario, "status": "processing", "source": "uploaded_video"}
