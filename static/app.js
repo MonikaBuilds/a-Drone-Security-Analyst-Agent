@@ -778,7 +778,7 @@ async function sendChat(question) {
               <span class="ai-ev-time">${esc(fmtTime(e.timestamp, false))}</span>
             </div>
             <div class="ai-ev-meta">
-              <b>${esc(e.objects || 'Patrol frame')}</b>
+              <b>${esc(summarizeObjects(e.objects))}</b>
               <span>${esc(e.zone || 'Perimeter')}</span>
             </div>
           </button>`).join('')}</div></div>`
