@@ -1,50 +1,64 @@
-# Aegis · Drone Security Analyst
+---
+title: Aegis Drone Security Analyst
+emoji: 🛸
+colorFrom: gray
+colorTo: blue
+sdk: docker
+app_port: 7860
+pinned: false
+---
 
-A local-first security monitoring demo built for the FlytBase Agentic AI Engineer assignment. It combines sampled video frames, drone telemetry, a persistent evidence index, transparent rule-based investigation, and a responsive analyst dashboard.
+# Aegis · Drone Security Analyst (100% Free & Open-Source Stack)
 
-## Run locally
+A zero-cost, local-first drone security monitoring prototype built for the FlytBase Agentic AI Engineer assignment. It combines OpenCV video frame sampling, optional local YOLO object detection, pure-Python IoU tracking, nearest-timestamp telemetry alignment, SQLite **FTS5** full-text indexing, explainable security & safety alert rules, optional local **Ollama** LLM synthesis, and a responsive dashboard—with **zero paid APIs or cloud dependencies**.
 
-1. Install Python 3.10 or later.
-2. In PowerShell run `./run.ps1`. The script creates a virtual environment, installs the listed dependencies, and starts the dashboard at `http://127.0.0.1:8000`.
-3. A visibly labelled simulated patrol is created on first launch so the UI and investigation flows can be explored without claiming model detections.
+## Zero-Cost Open-Source Tech Stack
 
-`.env` configures YOLO26n for this workspace. Copy `.env.example` to change model, database, upload folder, upload limit, simulation cadence, or site coordinates.
+| Layer | Choice | License / Cost | Why |
+| :--- | :--- | :--- | :--- |
+| **API & Backend** | FastAPI + Uvicorn + Pydantic | MIT / BSD · $0 | Fast, typed, async-ready Python API |
+| **Database & Search** | SQLite (WAL) + **FTS5** | Public Domain · $0 | Zero-setup frame-by-frame timestamp + full-text index |
+| **Video Sampling** | OpenCV (`opencv-python-headless`) | Apache-2.0 · $0 | Lightweight CPU frame extraction |
+| **Object Detection** | Ultralytics YOLO (optional, CPU-ready) | AGPL-3.0 · $0 | Fast local detection; no fabricated detections if absent |
+| **Multi-Object Tracking** | Custom `IoUTracker` (`app/tracker.py`) | MIT (in-repo) · $0 | Pure Python IoU + centroid fallback; no native build bloat |
+| **Alert Engine** | Custom `app/rules.py` | MIT (in-repo) · $0 | Deterministic rules: after-hours person/vehicle, loitering, repeated sightings, telemetry anomalies |
+| **AI Summary & Q&A** | Optional **Ollama** (`llama3.2:3b`) + deterministic grounded fallback | MIT · $0 | Zero API keys; always cites exact `frame_id` & timestamps |
+| **Frontend** | Vanilla HTML/CSS/JS | MIT · $0 | Zero Node build step, fast load on free-tier hosts |
 
-## Video intelligence
+## Run Locally
 
-Upload MP4, MOV, AVI, MKV, WebM or M4V footage. OpenCV samples a frame every two seconds, saves the actual frame image, stores its video-relative timestamp, and makes it searchable. This workspace is configured for **Ultralytics YOLO26n** (`models/yolo26n.pt`), pretrained on COCO and running CPU inference. The 5.3 MB checkpoint is local and ignored by Git. On a clean clone, install requirements and obtain weights before inference. Without weights, Aegis indexes the video as unclassified instead of fabricating detections. Lightweight track IDs use coarse image position and class, so they are approximate and should be validated.
+1. Install Python 3.10+.
+2. In PowerShell run `./run.ps1` (or `pip install -r requirements.txt` and `uvicorn app.main:app --reload`).
+3. Open `http://127.0.0.1:8000`. A clearly labelled `simulated` patrol is seeded automatically on first launch.
 
-YOLO26 and the Ultralytics package are offered under AGPL-3.0 or an Enterprise License. Review their terms before distributing or operating a closed-source commercial deployment.
+Copy `.env.example` to `.env` to configure `YOLO_MODEL`, rule windows (`AFTER_HOURS_START`, `LOITERING_MIN_SECONDS`), or an optional local `OLLAMA_URL`.
 
-## API
+## Key API Endpoints
 
-- `GET /api/health`, `/api/overview`, `/api/frames`, `/api/events`, `/api/telemetry`, `/api/report`
-- `POST /api/upload` multipart video
-- `POST /api/telemetry` JSON telemetry with optional `session_id`
-- `POST /api/simulate` adds a labelled simulated patrol frame
-- `POST /api/chat` JSON `{ "question": "..." }`
-- `GET /api/frames/{frame_id}/image` returns a stored sampled image when available
-- `GET /api/frames/{frame_id}` returns indexed evidence details
+- `GET /api/health` — detector, assistant (`ollama` vs `deterministic_grounded`), and search backend (`sqlite_fts5`)
+- `GET /api/overview` — metrics, telemetry, events, object mix, and one-sentence summary
+- `GET /api/summary` — one-sentence AI summary grounded in stored records
+- `GET /api/frames?q=&object=&event=&after=&before=` — FTS5-backed search by text, object, event, or time
+- `GET /api/frames/{frame_id}` and `/api/frames/{frame_id}/image`
+- `GET /api/events` and `GET /api/telemetry`
+- `GET /api/sessions/{session_id}`
+- `POST /api/upload` — upload MP4/MOV/AVI/MKV/WebM/M4V
+- `POST /api/telemetry` — ingest telemetry (aligns to nearest frame timestamp and raises safety alert events)
+- `POST /api/simulate?scenario=patrol|midnight_person|telemetry_fault` — test live rules with one click
+- `POST /api/chat` — evidence-grounded Q&A (`"What objects were in the video?"`, `"One-sentence summary"`, `"What happened at midnight?"`)
+- `GET /api/report` — shift briefing with object counts, events, and recommendations
 
-Frame filters accept `q`, `object`, `event`, `after`, and `before`. SQLite stores sessions, frames, detections, telemetry, event evidence and source labels. The search is a transparent keyword/metadata retrieval baseline, not embedding-based semantic search. Chat answers are generated from stored records using deterministic retrieval; an external LLM is not configured.
+## Free Deployment (Docker)
 
-## Investigation and alert policy
-
-The built-in repeated-sighting rule correlates three or more observations sharing a class and approximate track ID. Risk scores are explainable rule outputs, not probabilities. Events describe observations and possible patterns; they do not assert criminality or malicious intent. Human review is required. Duplicate events are suppressed per session/rule/title.
-
-Telemetry ingestion records missing GPS and out-of-range altitude/speed anomalies. Telemetry can be delayed or out of order; timestamps are retained as supplied and values are not silently repaired. The dashboard and demo do not connect to a real aircraft.
-
-## Deployment
-
-Build and run with Docker:
+Deploy for **$0** on any Docker-compatible free tier (e.g., **Hugging Face Spaces — Docker CPU Basic** or **Render Free**):
 
 ```powershell
 docker build -t aegis-security .
 docker run --rm -p 8000:8000 -v aegis-data:/srv/aegis/data aegis-security
 ```
 
-Use persistent storage for `/srv/aegis/data`. Configure authentication, authorization, TLS termination, retention policy, and operational monitoring before exposing this demo outside a trusted network. No API key is needed for the local path.
-
 ## Tests
 
-Run checks with `.venv\Scripts\python.exe -m unittest discover -s tests -v`. The API, responsive assets, frame details, and video upload were smoke-tested locally. The YOLO26n wiring was verified on an Ultralytics sample image; this is not a site-accuracy evaluation.
+```powershell
+python -m unittest discover -s tests -v
+```

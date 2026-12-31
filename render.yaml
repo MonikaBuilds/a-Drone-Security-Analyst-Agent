@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: aegis-drone-security-analyst
+    env: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/overview
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: YOLO_MODEL
+        value: models/yolo11n.pt
+      - key: DATABASE_PATH
+        value: /srv/aegis/data/security.db
+      - key: UPLOAD_DIR
+        value: /srv/aegis/data/uploads
+      - key: SITE_LAT
+        value: "37.6745"
+      - key: SITE_LON
+        value: "-122.3925"
+      - key: AFTER_HOURS_START
+        value: "22"
+      - key: AFTER_HOURS_END
+        value: "6"

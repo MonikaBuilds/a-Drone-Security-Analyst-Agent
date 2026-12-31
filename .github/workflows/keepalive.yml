@@ -1,0 +1,15 @@
+name: Keep Render Alive
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping live Aegis deployment
+        run: |
+          curl -fsS --max-time 60 "https://aegis-drone-security-analyst-sp7h.onrender.com/api/overview" > /dev/null
+          echo "Ping OK at $(date -u)"
