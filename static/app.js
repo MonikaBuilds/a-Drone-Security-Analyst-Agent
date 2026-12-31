@@ -628,27 +628,48 @@ async function loadEvidence() {
       <span class="ev-overlay-tag">${esc((f.zone || 'ZONE').toUpperCase())}</span>
     </div>
     <div class="ev-meta">
-      <b><span>${esc(f.objects || 'Unclassified')}</span></b>
-      <span>${esc(f.description)}</span>
+      <b><span>${esc(summarizeObjects(f.objects))}</span></b>
+      <span>${esc((f.description || '').length > 96 ? `${(f.objects || '').split(',').filter(Boolean).length} objects indexed in ${f.zone || 'Perimeter'}` : (f.description || ''))}</span>
       <small>${esc(fmtTime(f.timestamp))} · ALT ${f.altitude ?? '—'}m · SPD ${f.speed ?? '—'}m/s</small>
     </div>
   </button>`).join('');
+}
+
+function summarizeDetectionsDetail(details = []) {
+  if (!details.length) return { compact: 'None', summary: 'No objects detected in this frame.' };
+  const groups = {};
+  details.forEach(o => {
+    const k = String(o.label || 'object').toLowerCase();
+    if (!groups[k]) groups[k] = { count: 0, sumConf: 0, maxConf: 0 };
+    groups[k].count += 1;
+    const c = Number(o.confidence || 0);
+    groups[k].sumConf += c;
+    if (c > groups[k].maxConf) groups[k].maxConf = c;
+  });
+  const sorted = Object.entries(groups).sort((a, b) => b[1].count - a[1].count);
+  const compact = sorted.map(([k, g]) => `${esc(k)} ×${g.count} (avg ${Math.round((g.sumConf / g.count) * 100)}%)`).join(' · ');
+  const total = details.length;
+  const topList = sorted.map(([k, g]) => `${g.count} ${k}${g.count > 1 ? 's' : ''}`).join(', ');
+  const summary = `Detected ${total} object${total === 1 ? '' : 's'}: ${topList}. Peak confidence ${Math.round(Math.max(...sorted.map(([, g]) => g.maxConf)) * 100)}%.`;
+  return { compact, summary };
 }
 
 async function openModal(frameId) {
   if (!frameId) return;
   try {
     const f = await api(`/api/frames/${encodeURIComponent(frameId)}`);
-    $('#modalTitle').textContent = `${f.objects || 'Capture'} · ${f.zone || 'Perimeter'}`;
-    const dets = (f.objects_detail || []).map(o => `${esc(o.label)} (${Math.round((o.confidence || 0) * 100)}%)`).join(', ') || 'None';
+    const detInfo = summarizeDetectionsDetail(f.objects_detail || []);
+    const isLongDesc = (f.description || '').length > 140;
+    $('#modalTitle').textContent = `${summarizeObjects(f.objects)} · ${f.zone || 'Perimeter'}`;
     $('#modalBody').innerHTML = `
       <canvas id="modalCanvas"></canvas>
       <div class="meta-grid">
         <div class="meta-cell"><span>Timestamp</span><b>${esc(fmtTime(f.timestamp))}</b></div>
         <div class="meta-cell"><span>Zone</span><b>${esc(f.zone || 'Perimeter')}</b></div>
-        <div class="meta-cell"><span>Detections</span><b>${dets}</b></div>
+        <div class="meta-cell meta-wide"><span>Detections</span><b>${detInfo.compact}</b></div>
         <div class="meta-cell"><span>Telemetry</span><b>ALT ${f.altitude ?? '—'}m · SPD ${f.speed ?? '—'}m/s</b></div>
-        <div class="meta-cell meta-wide"><span>Summary</span><b>${esc(f.description)}</b></div>
+        <div class="meta-cell"><span>Total tracks</span><b>${(f.objects_detail || []).length}</b></div>
+        <div class="meta-cell meta-wide"><span>Summary</span><b>${esc(isLongDesc ? detInfo.summary : (f.description || detInfo.summary))}</b>${isLongDesc ? `<details style="margin-top:6px;font-size:11px;color:var(--ink-2);"><summary style="cursor:pointer;">View raw frame log</summary><div style="margin-top:4px;max-height:90px;overflow-y:auto;line-height:1.4;">${esc(f.description)}</div></details>` : ''}</div>
       </div>`;
     $('#frameModal').showModal();
     if (f.has_image) drawTacticalBox($('#modalCanvas'), `/api/frames/${encodeURIComponent(frameId)}/image`, f.objects_detail || []);
